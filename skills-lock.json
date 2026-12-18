@@ -1,0 +1,68 @@
+{
+  "skills": {
+    "apple-design": {
+      "commit": "eb3fb3a0dccdd957c53a48a28c258cd9163d942b",
+      "computedHash": "054e914f07d0c3fbb9a0d02fdfb0672780b0384c5fee19643d96ab1aa45edb51",
+      "skillPath": "SKILL.md",
+      "source": "dickwu/apple-design-skill",
+      "sourceType": "github"
+    },
+    "frontend-design": {
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "source": "anthropics/skills",
+      "sourceType": "github"
+    },
+    "m06-error-handling": {
+      "commit": "5c40d3ad785193231b7d0dbfb8e1eb447e5edd94",
+      "computedHash": "f0a50a2dc227718bfdb3c75aaf0fee45fe6bff834932ea4527222e58c987cf1c",
+      "skillPath": "skills/m06-error-handling/SKILL.md",
+      "source": "actionbook/rust-skills",
+      "sourceType": "github"
+    },
+    "m07-concurrency": {
+      "commit": "5c40d3ad785193231b7d0dbfb8e1eb447e5edd94",
+      "computedHash": "f4a7025464915bcd2549deacca49aed9761a6479e196ebfb77234d76a3941a89",
+      "skillPath": "skills/m07-concurrency/SKILL.md",
+      "source": "actionbook/rust-skills",
+      "sourceType": "github"
+    },
+    "macos-design-guidelines": {
+      "commit": "38dad6e1e3c7f0c430a87903b3237f52922e0f4c",
+      "computedHash": "d5ad3e4541b2810e3ce01c85ed442bcb9458d585c46293b273fd03d616c91abc",
+      "skillPath": "skills/macos/SKILL.md",
+      "source": "ehmo/platform-design-skills",
+      "sourceType": "github"
+    },
+    "tauri-app-system-tray": {
+      "commit": "ec476b097e46d9cc9a41dd0409efb9e2376fa059",
+      "computedHash": "a30c4049116706d04138cf1274e454ca89434cdf8679d042ac18a6a2d45322ae",
+      "skillPath": "skills/tauri-app-system-tray/SKILL.md",
+      "source": "full-stack-skills/tauri-skills",
+      "sourceType": "github"
+    },
+    "tauri-ipc": {
+      "commit": "ec476b097e46d9cc9a41dd0409efb9e2376fa059",
+      "computedHash": "9a9c2d5003bbb4a0149d192719e5abad9703ee43681f79279459672683fdc307",
+      "skillPath": "skills/tauri-ipc/SKILL.md",
+      "source": "full-stack-skills/tauri-skills",
+      "sourceType": "github"
+    },
+    "tauri-security": {
+      "commit": "ec476b097e46d9cc9a41dd0409efb9e2376fa059",
+      "computedHash": "f283f4baf9447b7d56ea73176a1a8cad36d688ea0ed5130b47a6837c2719cf9c",
+      "skillPath": "skills/tauri-security/SKILL.md",
+      "source": "full-stack-skills/tauri-skills",
+      "sourceType": "github"
+    },
+    "vercel-react-best-practices": {
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "5b2570ca07db182833ba721f0f2c4482370a91a2d4b494050c3388fb8efe6a05",
+      "skillPath": "skills/react-best-practices/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

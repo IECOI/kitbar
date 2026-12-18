@@ -1,0 +1,30 @@
+[package]
+name = "kitbar-desktop"
+version = "0.1.0"
+description = "Kitbar 纯工具栏团队研发系统统一管理桌面端"
+authors = ["Team"]
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "kitbar_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+kitbar-core = { workspace = true }
+kitbar-protocol = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tauri = { version = "2", features = ["tray-icon", "macos-private-api"] }
+tauri-plugin-opener = "2"
+tokio = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSGeometry", "NSArray"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSEvent", "NSScreen", "NSWindow"] }

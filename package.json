@@ -1,0 +1,12 @@
+{
+  "name": "kitbar-workspace",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "mock:registry": "node examples/mock-registry/serve.mjs",
+    "dev:desktop": "pnpm --filter @kitbar/desktop tauri dev",
+    "build:desktop": "pnpm --filter @kitbar/desktop build",
+    "typecheck": "pnpm --filter @kitbar/desktop typecheck",
+    "check:all": "cargo test --workspace && cargo check --workspace && pnpm --filter @kitbar/desktop typecheck && pnpm --filter @kitbar/desktop build"
+  }
+}

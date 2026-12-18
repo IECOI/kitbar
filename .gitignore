@@ -1,0 +1,27 @@
+# Rust
+target/
+**/*.rs.bk
+
+# Node / pnpm
+node_modules/
+.pnpm-store/
+dist/
+.vite/
+.turbo/
+
+# Tauri generated / build outputs
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
+
+# Local sandbox / runtime state
+.kitbar-dev/
+examples/mock-registry/.tmp/
+*.log
+.env.local
+
+# OS / IDE noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
