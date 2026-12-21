@@ -89,6 +89,7 @@ async fn main() -> anyhow::Result<()> {
         .create(true)
         .read(true)
         .write(true)
+        .truncate(false)
         .open(paths.lock_file())?;
     if lock_file.try_lock_exclusive().is_err() {
         eprintln!(

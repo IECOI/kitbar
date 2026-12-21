@@ -201,7 +201,7 @@ pub fn current_platform_key() -> &'static str {
     }
 }
 
-pub fn select_artifact<'a>(manifest: &'a SystemManifest) -> Result<&'a ArtifactSpec> {
+pub fn select_artifact(manifest: &SystemManifest) -> Result<&ArtifactSpec> {
     let plat = current_platform_key();
     manifest
         .artifacts

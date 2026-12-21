@@ -379,7 +379,7 @@ fn toggle_popover_macos(app: &AppHandle, state: &AppBridgeState) {
 
     let fallback_screen = target_screen
         .map(|s| &**s)
-        .or_else(|| current_screen.as_deref());
+        .or(current_screen.as_deref());
 
     if let Some(scr) = fallback_screen {
         let frame = nsrect_to_mac(scr.frame());
@@ -677,12 +677,10 @@ fn build_tray_icon(health: OverallHealth) -> Image<'static> {
                 let nx = fx - 16.0;
                 let ny = fy - 16.5;
                 let stem = (-5.6..=-2.8).contains(&nx) && (-6.0..=6.0).contains(&ny);
-                let upper_arm = nx >= -2.8
-                    && nx <= 5.4
+                let upper_arm = (-2.8..=5.4).contains(&nx)
                     && ((ny + 0.5) + (nx + 2.8) * 0.72).abs() <= 1.55
                     && ny <= 0.5;
-                let lower_arm = nx >= -2.8
-                    && nx <= 5.6
+                let lower_arm = (-2.8..=5.6).contains(&nx)
                     && ((ny - 0.2) - (nx + 2.8) * 0.78).abs() <= 1.55
                     && ny >= -0.5;
                 if stem || upper_arm || lower_arm {

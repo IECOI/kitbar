@@ -5,15 +5,106 @@ on:
     branches:
       - main
   pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Detect Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code_changed: ${{ steps.filter.outputs.code_changed }}
+      site_changed: ${{ steps.filter.outputs.site_changed }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && 0 || 2 }}
+          persist-credentials: false
+
+      - name: Classify changed paths
+        id: filter
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node --input-type=module <<'EOF'
+          import { execFileSync } from "node:child_process";
+          import fs from "node:fs";
+
+          const DOCS_PREFIXES = ["docs/", "site/", ".agents/", ".github/ISSUE_TEMPLATE/"];
+          const DOCS_EXACT = new Set([
+            ".github/PULL_REQUEST_TEMPLATE.md",
+            ".github/SECURITY.md",
+            "README.md",
+            "AGENTS.md",
+            "skills-lock.json",
+          ]);
+
+          function isDocsOnly(file) {
+            return DOCS_EXACT.has(file) || DOCS_PREFIXES.some((prefix) => file.startsWith(prefix));
+          }
+
+          let files = [];
+          let failed = false;
+          try {
+            const eventName = process.env.EVENT_NAME;
+            let range = "HEAD~1..HEAD";
+            if (eventName === "pull_request") {
+              const base = process.env.BASE_SHA?.trim();
+              const head = process.env.HEAD_SHA?.trim();
+              if (!base || !head) {
+                throw new Error("Missing PR base/head SHA");
+              }
+              range = `${base}...${head}`;
+            }
+            const out = execFileSync("git", ["diff", "--name-only", range], { encoding: "utf8" });
+            files = out.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+          } catch (err) {
+            console.warn(`Failed to compute diff, failing closed to full CI: ${err.message}`);
+            failed = true;
+          }
+
+          const codeChanged = failed || files.length === 0 || files.some((file) => !isDocsOnly(file));
+          const siteChanged = files.some((file) => file.startsWith("site/"));
+
+          console.log(`Changed files (${files.length}):`, files);
+          console.log(`code_changed=${codeChanged}, site_changed=${siteChanged}`);
+
+          const outFile = process.env.GITHUB_OUTPUT;
+          fs.appendFileSync(outFile, `code_changed=${codeChanged}\n`);
+          fs.appendFileSync(outFile, `site_changed=${siteChanged}\n`);
+          EOF
+
+      - name: Syntax check GitHub Pages script
+        if: steps.filter.outputs.site_changed == 'true'
+        run: node --check site/app.js
+
   check:
     name: Check (${{ matrix.os }})
+    needs: changes
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.draft != true) &&
+      (github.event_name != 'pull_request' || needs.changes.outputs.code_changed == 'true')
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
     strategy:
       fail-fast: false
       matrix:
@@ -22,6 +113,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -36,6 +129,8 @@ jobs:
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
 
       - name: Cache Rust build
         uses: swatinem/rust-cache@v2
@@ -59,6 +154,9 @@ jobs:
 
       - name: Build desktop UI
         run: pnpm --filter @kitbar/desktop build
+
+      - name: Lint Rust workspace (clippy)
+        run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Check Rust workspace
         run: cargo check --workspace

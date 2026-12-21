@@ -38,7 +38,7 @@ impl LocalIpcListener {
             let inner = tokio::net::UnixListener::bind(sock_path)
                 .map_err(|e| KitbarError::Ipc(format!("绑定 Unix Socket 失败 ({endpoint}): {e}")))?;
             let _ = std::fs::set_permissions(sock_path, std::fs::Permissions::from_mode(0o600));
-            return Ok(Self { endpoint, inner });
+            Ok(Self { endpoint, inner })
         }
 
         #[cfg(windows)]
@@ -48,10 +48,10 @@ impl LocalIpcListener {
                 .first_pipe_instance(true)
                 .create(&endpoint)
                 .map_err(|e| KitbarError::Ipc(format!("创建 Named Pipe 失败 ({endpoint}): {e}")))?;
-            return Ok(Self {
+            Ok(Self {
                 endpoint,
                 next_server,
-            });
+            })
         }
     }
 
@@ -63,7 +63,7 @@ impl LocalIpcListener {
                 .accept()
                 .await
                 .map_err(|e| KitbarError::Ipc(format!("accept 失败: {e}")))?;
-            return Ok(Box::new(stream));
+            Ok(Box::new(stream))
         }
 
         #[cfg(windows)]
@@ -77,7 +77,7 @@ impl LocalIpcListener {
                 .create(&self.endpoint)
                 .map_err(|e| KitbarError::Ipc(format!("创建下一个 Named Pipe 实例失败: {e}")))?;
             let connected = std::mem::replace(&mut self.next_server, replacement);
-            return Ok(Box::new(connected));
+            Ok(Box::new(connected))
         }
     }
 }
@@ -90,7 +90,7 @@ pub async fn connect_local_ipc(paths: &KitbarPaths) -> Result<BoxedIpcStream> {
         let stream = tokio::net::UnixStream::connect(&endpoint)
             .await
             .map_err(|e| KitbarError::Ipc(format!("连接 {endpoint} 失败: {e}")))?;
-        return Ok(Box::new(stream));
+        Ok(Box::new(stream))
     }
 
     #[cfg(windows)]
