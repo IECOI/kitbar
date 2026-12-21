@@ -8,7 +8,9 @@ use kitbar_protocol::ipc::{DoctorCheckItem, DoctorReport, DoctorStatus};
 use kitbar_protocol::manifest::{SystemKind, TeamCatalog};
 
 use crate::error::Result;
-use crate::paths::{atomic_write, KitbarPaths};
+#[cfg(unix)]
+use crate::paths::atomic_write;
+use crate::paths::KitbarPaths;
 use crate::supervisor::RuntimeTelemetry;
 
 pub fn run_doctor(

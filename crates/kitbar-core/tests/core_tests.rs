@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::Path;
+#[cfg(unix)]
 use std::time::Duration;
 
 use flate2::write::GzEncoder;
@@ -9,13 +10,16 @@ use flate2::Compression;
 use kitbar_core::paths::KitbarPaths;
 use kitbar_core::registry::{compute_file_sha256, current_platform_key, extract_archive_safe, RegistryClient};
 use kitbar_core::slots::{gc_old_releases, install_release, list_installed_versions, resolve_current_dir, switch_current};
+#[cfg(unix)]
 use kitbar_core::supervisor::{LaunchServiceConfig, ProcessSupervisor};
 use kitbar_core::{KitbarEngine, KitbarError};
 use kitbar_protocol::ipc::SystemRunState;
 use kitbar_protocol::manifest::{
     ArtifactSpec, CatalogBranchSpec, CatalogReleaseItem, CatalogSystemEntry, HealthCheckSpec,
-    ReleaseNotes, RestartPolicy, ShimSpec, SystemKind, SystemManifest, TeamCatalog,
+    ReleaseNotes, ShimSpec, SystemKind, SystemManifest, TeamCatalog,
 };
+#[cfg(unix)]
+use kitbar_protocol::manifest::RestartPolicy;
 use sha2::{Digest, Sha256};
 use tar::Builder;
 use tempfile::TempDir;

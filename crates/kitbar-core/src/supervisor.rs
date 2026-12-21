@@ -718,7 +718,6 @@ impl Drop for ProcessTreeGuard {
 
 #[cfg(windows)]
 fn spawn_managed_process(cfg: &LaunchServiceConfig) -> Result<(Child, ProcessTreeGuard)> {
-    use std::os::windows::io::AsRawHandle;
     use windows_sys::Win32::Foundation::CloseHandle;
     use windows_sys::Win32::System::JobObjects::{
         AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
