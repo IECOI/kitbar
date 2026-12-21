@@ -10,6 +10,7 @@ import {
   isTauriRuntime,
   kitbarApi,
   subscribeDaemonEvents,
+  type AppUpdateState,
   type DaemonSnapshot,
   type SystemAction,
 } from "./lib/api";
@@ -46,6 +47,7 @@ const EMPTY_SNAPSHOT: DaemonSnapshot = {
 
 export function App() {
   const [snapshot, setSnapshot] = useState<DaemonSnapshot>(EMPTY_SNAPSHOT);
+  const [appUpdate, setAppUpdate] = useState<AppUpdateState | null>(null);
   const [view, setView] = useState<ViewState>({ kind: "main" });
   const [pinned, setPinned] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -67,6 +69,13 @@ export function App() {
       .catch((err) => {
         if (!cancelled) setErrorMsg(String(err));
       });
+
+    kitbarApi
+      .getAppUpdateState()
+      .then((st) => {
+        if (!cancelled) setAppUpdate(st);
+      })
+      .catch(() => {});
 
     let unlisten: (() => void) | undefined;
     subscribeDaemonEvents({
@@ -91,6 +100,16 @@ export function App() {
               [systemId]: next.length > 250 ? next.slice(next.length - 250) : next,
             };
           });
+        }
+      },
+      onAppUpdate: (st) => {
+        if (!cancelled) {
+          setAppUpdate(st);
+        }
+      },
+      onOpenSettings: () => {
+        if (!cancelled) {
+          setView({ kind: "settings" });
         }
       },
     }).then((fn) => {
@@ -129,6 +148,27 @@ export function App() {
       setErrorMsg(String(err));
     } finally {
       setSyncing(false);
+    }
+  }, []);
+
+  const handleCheckAppUpdate = useCallback(async () => {
+    if (!isTauriRuntime()) return;
+    setErrorMsg(null);
+    try {
+      const next = await kitbarApi.checkAppUpdate();
+      setAppUpdate(next);
+    } catch (err) {
+      setErrorMsg(String(err));
+    }
+  }, []);
+
+  const handleInstallAppUpdate = useCallback(async () => {
+    if (!isTauriRuntime()) return;
+    setErrorMsg(null);
+    try {
+      await kitbarApi.installAppUpdate();
+    } catch (err) {
+      setErrorMsg(String(err));
     }
   }, []);
 
@@ -220,8 +260,11 @@ export function App() {
       <div className="kb-shell">
         <SettingsView
           snapshot={snapshot}
+          appUpdate={appUpdate}
           onBack={() => setView({ kind: "main" })}
           onUpdated={(next) => setSnapshot(next)}
+          onCheckAppUpdate={handleCheckAppUpdate}
+          onInstallAppUpdate={handleInstallAppUpdate}
           onResetBranch={(systemId) =>
             runSystemOp(systemId, () => kitbarApi.switchBranch(systemId, null, true))
           }
@@ -252,6 +295,8 @@ export function App() {
           offlineMode={snapshot.offlineMode}
           updatableCount={updatableCount}
           belowMinCount={belowMinCount}
+          appUpdate={appUpdate}
+          onInstallAppUpdate={handleInstallAppUpdate}
         />
 
         {errorMsg ? (

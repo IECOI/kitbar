@@ -1,11 +1,23 @@
-import { ArrowLeft, FolderOpen, GitBranch, RotateCcw, Save } from "lucide-react";
+import {
+  ArrowLeft,
+  Download,
+  FolderOpen,
+  GitBranch,
+  Loader2,
+  RefreshCw,
+  RotateCcw,
+  Save,
+} from "lucide-react";
 import { useState } from "react";
-import { kitbarApi, type DaemonSnapshot } from "../lib/api";
+import { kitbarApi, type AppUpdateState, type DaemonSnapshot } from "../lib/api";
 
 interface SettingsViewProps {
   snapshot: DaemonSnapshot;
+  appUpdate: AppUpdateState | null;
   onBack: () => void;
   onUpdated: (next: DaemonSnapshot) => void;
+  onCheckAppUpdate: () => void;
+  onInstallAppUpdate: () => void;
   onResetBranch?: (systemId: string) => void;
 }
 
@@ -18,8 +30,11 @@ const CHANNEL_LABEL: Record<string, string> = {
 
 export function SettingsView({
   snapshot,
+  appUpdate,
   onBack,
   onUpdated,
+  onCheckAppUpdate,
+  onInstallAppUpdate,
   onResetBranch,
 }: SettingsViewProps) {
   const [registryUrl, setRegistryUrl] = useState(snapshot.registryUrl);
@@ -173,6 +188,95 @@ export function SettingsView({
         </div>
 
         <div className="kb-card p-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-[11.5px] font-semibold text-[#1D1D1F]">
+                Kitbar 客户端更新
+              </div>
+              <div className="tabular-nums mt-0.5 text-[11px] text-[var(--kb-label-2)]">
+                Kitbar v{appUpdate?.currentVersion ?? snapshot.daemonVersion} · 守护进程 kitbard v
+                {snapshot.daemonVersion} · 协议 v{snapshot.protocolVersion}
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={
+                appUpdate?.status === "checking" ||
+                appUpdate?.status === "downloading" ||
+                appUpdate?.status === "installing"
+              }
+              onClick={onCheckAppUpdate}
+              className="kb-focus inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-black/[0.09] bg-black/[0.03] px-2.5 text-[11px] font-medium text-[#1D1D1F] hover:bg-black/[0.06] active:scale-95 disabled:opacity-50"
+            >
+              {appUpdate?.status === "checking" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0071EC]" />
+              ) : (
+                <RefreshCw className="h-3.5 w-3.5" />
+              )}
+              检查更新
+            </button>
+          </div>
+
+          {appUpdate?.message ? (
+            <p
+              className={`mt-2 text-[11px] leading-snug ${
+                appUpdate.status === "error"
+                  ? "text-red-600"
+                  : appUpdate.status === "available"
+                    ? "font-medium text-[#0062CE]"
+                    : "text-[var(--kb-label-2)]"
+              }`}
+            >
+              {appUpdate.message}
+            </p>
+          ) : null}
+
+          {appUpdate?.status === "downloading" ? (
+            <div className="mt-2">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#007AFF]/15">
+                <div
+                  className="h-full rounded-full bg-[#0071EC] transition-all duration-200"
+                  style={{
+                    width: `${
+                      appUpdate.totalBytes && appUpdate.totalBytes > 0
+                        ? Math.min(
+                            100,
+                            Math.round((appUpdate.downloadedBytes / appUpdate.totalBytes) * 100),
+                          )
+                        : 35
+                    }%`,
+                  }}
+                />
+              </div>
+              <div className="tabular-nums mt-1 text-right text-[10.5px] text-[var(--kb-label-2)]">
+                {(appUpdate.downloadedBytes / (1024 * 1024)).toFixed(1)} MB
+                {appUpdate.totalBytes
+                  ? ` / ${(appUpdate.totalBytes / (1024 * 1024)).toFixed(1)} MB`
+                  : ""}
+              </div>
+            </div>
+          ) : null}
+
+          {appUpdate?.status === "available" && appUpdate.latestVersion ? (
+            <div className="mt-2 space-y-2">
+              {appUpdate.releaseNotes ? (
+                <div className="max-h-20 overflow-y-auto rounded-lg border border-black/[0.06] bg-black/[0.025] px-2.5 py-1.5 text-[10.5px] leading-relaxed text-[var(--kb-label-2)] whitespace-pre-wrap">
+                  {appUpdate.releaseNotes}
+                </div>
+              ) : null}
+              <button
+                type="button"
+                onClick={onInstallAppUpdate}
+                className="kb-focus inline-flex h-7 w-full items-center justify-center gap-1.5 rounded-lg bg-[#0071EC] px-3 text-[11.5px] font-medium text-white shadow-sm hover:bg-[#0062CC] active:scale-[0.99]"
+              >
+                <Download className="h-3.5 w-3.5" />
+                更新并重启 v{appUpdate.latestVersion}
+              </button>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="kb-card p-3">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="text-[11.5px] font-semibold text-[#1D1D1F]">本地隔离目录</div>
@@ -188,9 +292,6 @@ export function SettingsView({
               <FolderOpen className="h-3.5 w-3.5" />
               打开
             </button>
-          </div>
-          <div className="tabular-nums mt-2.5 border-t border-black/[0.06] pt-2 text-[11px] text-[var(--kb-label-2)]">
-            守护进程 kitbard v{snapshot.daemonVersion} · 协议 v{snapshot.protocolVersion}
           </div>
         </div>
       </div>

@@ -1,5 +1,6 @@
 mod daemon_bridge;
 mod tray;
+mod updater;
 
 use std::time::Duration;
 
@@ -12,6 +13,7 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Manager, State, WindowEvent};
 use tauri_plugin_opener::OpenerExt;
 use tracing_subscriber::EnvFilter;
+use updater::{AppUpdateState, AppUpdaterState};
 
 #[tauri::command]
 async fn get_snapshot(state: State<'_, AppBridgeState>) -> Result<DaemonSnapshot, String> {
@@ -239,12 +241,36 @@ fn open_home_dir(app: AppHandle, state: State<'_, AppBridgeState>) -> Result<(),
 }
 
 #[tauri::command]
+async fn get_app_update_state(
+    updater_state: State<'_, AppUpdaterState>,
+) -> Result<AppUpdateState, String> {
+    Ok(updater_state.get_state().await)
+}
+
+#[tauri::command]
+async fn check_app_update(
+    app: AppHandle,
+    updater_state: State<'_, AppUpdaterState>,
+) -> Result<AppUpdateState, String> {
+    updater::check_for_update(&app, &updater_state, false).await
+}
+
+#[tauri::command]
+async fn install_app_update(
+    app: AppHandle,
+    state: State<'_, AppBridgeState>,
+    updater_state: State<'_, AppUpdaterState>,
+) -> Result<(), String> {
+    updater::download_and_install_update(&app, &state, &updater_state).await
+}
+
+#[tauri::command]
 async fn quit_app(app: AppHandle, state: State<'_, AppBridgeState>) -> Result<(), String> {
     graceful_quit(&app, &state, false).await;
     Ok(())
 }
 
-pub async fn graceful_quit(app: &AppHandle, state: &AppBridgeState, force_stop_daemon: bool) {
+pub async fn stop_daemon_before_exit(state: &AppBridgeState, force_stop_daemon: bool) {
     let keep_daemon = if force_stop_daemon {
         false
     } else {
@@ -259,13 +285,21 @@ pub async fn graceful_quit(app: &AppHandle, state: &AppBridgeState, force_stop_d
 
     if !keep_daemon {
         let _ = tokio::time::timeout(
-            Duration::from_secs(3),
+            Duration::from_secs(4),
             state.client.call_raw("shutdown_daemon", Value::Null),
         )
         .await;
-        tokio::time::sleep(Duration::from_millis(120)).await;
+        for _ in 0..15 {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            if state.client.hello().await.is_err() {
+                break;
+            }
+        }
     }
+}
 
+pub async fn graceful_quit(app: &AppHandle, state: &AppBridgeState, force_stop_daemon: bool) {
+    stop_daemon_before_exit(state, force_stop_daemon).await;
     app.exit(0);
 }
 
@@ -280,17 +314,21 @@ pub fn run() {
     let paths = KitbarPaths::resolve().expect("无法解析 KITBAR_HOME 目录");
     let _ = paths.ensure_base_dirs();
     let bridge_state = AppBridgeState::new(paths);
+    let updater_state = AppUpdaterState::new();
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(bridge_state.clone())
+        .manage(updater_state.clone())
         .setup(move |app| {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
             let handle = app.handle().clone();
-            tray::setup_tray(&handle, bridge_state.clone())?;
+            tray::setup_tray(&handle, bridge_state.clone(), updater_state.clone())?;
             spawn_event_listener(handle.clone(), bridge_state.clone());
+            updater::spawn_startup_update_check(handle.clone(), updater_state.clone());
 
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.set_theme(Some(tauri::Theme::Light));
@@ -358,6 +396,9 @@ pub fn run() {
             open_external_url,
             open_logs_dir,
             open_home_dir,
+            get_app_update_state,
+            check_app_update,
+            install_app_update,
             quit_app,
         ])
         .run(tauri::generate_context!())

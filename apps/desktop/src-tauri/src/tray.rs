@@ -3,13 +3,14 @@ use serde_json::Value;
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, PhysicalPosition, Rect};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, Rect};
 use tauri_plugin_opener::OpenerExt;
 
 #[cfg(not(target_os = "macos"))]
 use tauri::{LogicalSize, Monitor};
 
 use crate::daemon_bridge::AppBridgeState;
+use crate::updater::{self, AppUpdaterState};
 
 pub const TRAY_ID: &str = "kitbar-tray";
 
@@ -177,16 +178,25 @@ impl MonitorMetrics {
     }
 }
 
-pub fn setup_tray(app: &AppHandle, state: AppBridgeState) -> tauri::Result<()> {
+pub fn setup_tray(
+    app: &AppHandle,
+    state: AppBridgeState,
+    updater_state: AppUpdaterState,
+) -> tauri::Result<()> {
     let toggle_item = MenuItem::with_id(app, "toggle", "显示 / 隐藏 Kitbar", true, None::<&str>)?;
     let sync_item = MenuItem::with_id(app, "sync", "立即同步团队清单", true, None::<&str>)?;
+    let update_item = MenuItem::with_id(app, "check_update", "检查 Kitbar 更新", true, None::<&str>)?;
     let logs_item = MenuItem::with_id(app, "logs", "打开日志目录", true, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, "quit", "退出并停止全部服务", true, None::<&str>)?;
 
-    let menu = Menu::with_items(app, &[&toggle_item, &sync_item, &logs_item, &quit_item])?;
+    let menu = Menu::with_items(
+        app,
+        &[&toggle_item, &sync_item, &update_item, &logs_item, &quit_item],
+    )?;
 
     let app_for_menu = app.clone();
     let state_for_menu = state.clone();
+    let updater_for_menu = updater_state.clone();
     let app_for_tray = app.clone();
     let state_for_tray = state.clone();
 
@@ -201,6 +211,21 @@ pub fn setup_tray(app: &AppHandle, state: AppBridgeState) -> tauri::Result<()> {
                 let st = state_for_menu.clone();
                 tauri::async_runtime::spawn(async move {
                     let _ = st.client.call_raw("sync_catalog", Value::Null).await;
+                });
+            }
+            "check_update" => {
+                if let Some(window) = app_for_menu.get_webview_window("main") {
+                    if !window.is_visible().unwrap_or(false) {
+                        toggle_popover(&app_for_menu, &state_for_menu, None, None);
+                    } else {
+                        let _ = window.set_focus();
+                    }
+                }
+                let _ = app_for_menu.emit("kitbar://open-settings", ());
+                let app_h = app_for_menu.clone();
+                let updater_st = updater_for_menu.clone();
+                tauri::async_runtime::spawn(async move {
+                    let _ = updater::check_for_update(&app_h, &updater_st, false).await;
                 });
             }
             "logs" => {

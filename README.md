@@ -49,6 +49,10 @@ kitbar doctor
 kitbar shutdown
 ```
 
+## 客户端发版与自动更新
+
+Kitbar 客户端已集成 `tauri-plugin-updater` 与 GitHub Actions 四平台发布流水线（`.github/workflows/release.yml`）。配置签名密钥、递增版本（`pnpm release:bump <version>`）及发版流程详见 [docs/RELEASE.md](./docs/RELEASE.md)。
+
 ## 三平台构建前置依赖
 
 - **macOS**：Xcode Command Line Tools

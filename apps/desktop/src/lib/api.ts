@@ -27,6 +27,28 @@ export type {
   UpdateSettingsParams,
 } from "./protocol.generated";
 
+export type AppUpdateStatus =
+  | "idle"
+  | "checking"
+  | "upToDate"
+  | "available"
+  | "downloading"
+  | "installing"
+  | "unconfigured"
+  | "error";
+
+export interface AppUpdateState {
+  currentVersion: string;
+  status: AppUpdateStatus;
+  latestVersion: string | null;
+  releaseNotes: string | null;
+  publishedAt: string | null;
+  downloadedBytes: number;
+  totalBytes: number | null;
+  message: string | null;
+  checkedAt: string | null;
+}
+
 export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
@@ -59,6 +81,9 @@ export const kitbarApi = {
   updateSettings: (params: UpdateSettingsParams) =>
     invoke<DaemonSnapshot>("update_settings", { params }),
   getDiagnostics: () => invoke<string>("get_diagnostics"),
+  getAppUpdateState: () => invoke<AppUpdateState>("get_app_update_state"),
+  checkAppUpdate: () => invoke<AppUpdateState>("check_app_update"),
+  installAppUpdate: () => invoke<void>("install_app_update"),
   setPinned: (pinned: boolean) => invoke<void>("set_pinned", { pinned }),
   hidePopover: () => invoke<void>("hide_popover"),
   openExternalUrl: (url: string) =>
@@ -73,11 +98,13 @@ export async function subscribeDaemonEvents(handlers: {
   onSnapshot: (snap: DaemonSnapshot) => void;
   onBootstrap: (prog: BootstrapProgress) => void;
   onLogLine: (payload: { systemId: string; line: string }) => void;
+  onAppUpdate?: (state: AppUpdateState) => void;
+  onOpenSettings?: () => void;
 }): Promise<UnlistenFn> {
   if (!isTauriRuntime()) {
     return () => {};
   }
-  const unlisteners = await Promise.all([
+  const promises: Promise<UnlistenFn>[] = [
     listen<DaemonSnapshot>("kitbar://snapshot", (e) =>
       handlers.onSnapshot(e.payload),
     ),
@@ -87,7 +114,16 @@ export async function subscribeDaemonEvents(handlers: {
     listen<{ systemId: string; line: string }>("kitbar://log", (e) =>
       handlers.onLogLine(e.payload),
     ),
-  ]);
+  ];
+  if (handlers.onAppUpdate) {
+    const cb = handlers.onAppUpdate;
+    promises.push(listen<AppUpdateState>("kitbar://app-update", (e) => cb(e.payload)));
+  }
+  if (handlers.onOpenSettings) {
+    const cb = handlers.onOpenSettings;
+    promises.push(listen<void>("kitbar://open-settings", () => cb()));
+  }
+  const unlisteners = await Promise.all(promises);
   return () => {
     for (const unlisten of unlisteners) {
       unlisten();

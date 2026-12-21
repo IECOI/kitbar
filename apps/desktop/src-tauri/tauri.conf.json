@@ -41,5 +41,13 @@
       "icons/icon.png",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/IECOI/kitbar/releases/latest/download/latest.json"
+      ],
+      "pubkey": ""
+    }
   }
 }

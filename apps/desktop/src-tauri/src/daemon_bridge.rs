@@ -63,12 +63,33 @@ pub async fn ensure_daemon_running(paths: &KitbarPaths) -> Result<()> {
     let client = IpcClient::new(paths.clone());
     match client.hello().await {
         Ok(hello) => {
-            info!(
-                daemon_version = %hello.daemon_version,
-                protocol = hello.protocol_version,
-                "已连接到现有 kitbard 守护进程"
-            );
-            return Ok(());
+            let expected_ver = env!("CARGO_PKG_VERSION");
+            let allow_mismatch = std::env::var("KITBAR_ALLOW_DAEMON_VERSION_MISMATCH").is_ok();
+            if hello.daemon_version != expected_ver && !allow_mismatch {
+                warn!(
+                    daemon_version = %hello.daemon_version,
+                    client_version = %expected_ver,
+                    "检测到 kitbard 版本与客户端不一致，正在重启替换守护进程..."
+                );
+                let _ = tokio::time::timeout(
+                    Duration::from_secs(3),
+                    client.call_raw("shutdown_daemon", Value::Null),
+                )
+                .await;
+                for _ in 0..15 {
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                    if client.hello().await.is_err() {
+                        break;
+                    }
+                }
+            } else {
+                info!(
+                    daemon_version = %hello.daemon_version,
+                    protocol = hello.protocol_version,
+                    "已连接到现有 kitbard 守护进程"
+                );
+                return Ok(());
+            }
         }
         Err(KitbarError::ProtocolMismatch { expected, actual }) => {
             warn!(expected, actual, "检测到旧版本 kitbard 协议不匹配，尝试重启替换...");
