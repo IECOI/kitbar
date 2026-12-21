@@ -63,8 +63,7 @@ pub fn resolve_executable_in_env(command: &str, env: &BTreeMap<String, String>) 
         return None;
     }
 
-    let dirs: Vec<PathBuf> = env
-        .get("PATH")
+    let dirs: Vec<PathBuf> = lookup_env_var(env, "PATH")
         .filter(|s| !s.trim().is_empty())
         .map(|raw| std::env::split_paths(raw).collect())
         .unwrap_or_else(system_path_entries);
@@ -79,6 +78,18 @@ pub fn resolve_executable_in_env(command: &str, env: &BTreeMap<String, String>) 
     }
 
     None
+}
+
+#[cfg(unix)]
+fn lookup_env_var<'a>(env: &'a BTreeMap<String, String>, key: &str) -> Option<&'a str> {
+    env.get(key).map(|s| s.as_str())
+}
+
+#[cfg(windows)]
+fn lookup_env_var<'a>(env: &'a BTreeMap<String, String>, key: &str) -> Option<&'a str> {
+    env.iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case(key))
+        .map(|(_, v)| v.as_str())
 }
 
 #[cfg(unix)]
@@ -109,9 +120,8 @@ fn check_executable_in_dir(
         return Some(candidate);
     }
     if Path::new(command).extension().is_none() {
-        let pathext = env
-            .get("PATHEXT")
-            .cloned()
+        let pathext = lookup_env_var(env, "PATHEXT")
+            .map(|s| s.to_string())
             .or_else(|| std::env::var("PATHEXT").ok())
             .unwrap_or_else(|| ".COM;.EXE;.BAT;.CMD".to_string());
         for ext in pathext.split(';') {
@@ -119,7 +129,13 @@ fn check_executable_in_dir(
             if ext.is_empty() {
                 continue;
             }
-            let with_ext = dir.join(format!("{command}{ext}"));
+            let normalized = ext.to_ascii_lowercase();
+            let suffix = if normalized.starts_with('.') {
+                normalized
+            } else {
+                format!(".{normalized}")
+            };
+            let with_ext = dir.join(format!("{command}{suffix}"));
             if with_ext.is_file() {
                 return Some(with_ext);
             }
@@ -408,8 +424,12 @@ mod tests {
             tmp.path().to_string_lossy().to_string(),
         );
 
-        let resolved = resolve_executable_in_env(cmd_name, &env);
-        assert_eq!(resolved.as_ref(), Some(&expected));
+        let resolved =
+            resolve_executable_in_env(cmd_name, &env).expect("expected command to resolve");
+        assert_eq!(
+            std::fs::canonicalize(&resolved).unwrap(),
+            std::fs::canonicalize(&expected).unwrap()
+        );
         assert!(resolve_executable_in_env("definitely-missing-kitbar-cmd", &env).is_none());
     }
 }
