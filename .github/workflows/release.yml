@@ -139,19 +139,48 @@ jobs:
           TAURI_SIGNING_PUBLIC_KEY: ${{ secrets.TAURI_SIGNING_PUBLIC_KEY || vars.TAURI_SIGNING_PUBLIC_KEY }}
         run: node scripts/prepare-ci-config.mjs
 
+      - name: Configure optional Apple signing env
+        if: matrix.platform == 'macos-latest'
+        shell: bash
+        env:
+          _APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          _APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          _APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          _APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          _APPLE_ID: ${{ secrets.APPLE_ID }}
+          _APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+        run: |
+          if [ -n "$_APPLE_CERTIFICATE" ]; then
+            {
+              echo "APPLE_CERTIFICATE<<EOF_APPLE_CERT"
+              printf '%s\n' "$_APPLE_CERTIFICATE"
+              echo "EOF_APPLE_CERT"
+            } >> "$GITHUB_ENV"
+            for pair in \
+              "APPLE_CERTIFICATE_PASSWORD:_APPLE_CERTIFICATE_PASSWORD" \
+              "APPLE_SIGNING_IDENTITY:_APPLE_SIGNING_IDENTITY" \
+              "APPLE_TEAM_ID:_APPLE_TEAM_ID" \
+              "APPLE_ID:_APPLE_ID" \
+              "APPLE_PASSWORD:_APPLE_PASSWORD"; do
+              dst="${pair%%:*}"
+              src="${pair#*:}"
+              val="${!src}"
+              if [ -n "$val" ]; then
+                {
+                  echo "${dst}<<EOF_${dst}"
+                  printf '%s\n' "$val"
+                  echo "EOF_${dst}"
+                } >> "$GITHUB_ENV"
+              fi
+            done
+          fi
+
       - name: Build and release with Tauri Action
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          # Optional macOS code signing & notarization
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
         with:
           projectPath: apps/desktop
           tagName: v__VERSION__
