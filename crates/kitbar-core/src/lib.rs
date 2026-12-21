@@ -1,6 +1,7 @@
 pub mod config;
 pub mod doctor;
 pub mod engine;
+pub mod env;
 pub mod error;
 pub mod paths;
 pub mod registry;

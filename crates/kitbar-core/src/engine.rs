@@ -1259,9 +1259,10 @@ impl KitbarEngine {
         let current_dir = resolve_current_dir(&self.inner.paths, system_id)
             .ok_or_else(|| KitbarError::NotInstalled(system_id.to_string()))?;
         let data_dir = self.inner.paths.data_dir(system_id);
-        let (env, _) = self
+        let (mut env, extra_paths) = self
             .build_effective_env(system_id, manifest, catalog, &current_dir, &data_dir)
             .await;
+        prepend_path_env(&mut env, &extra_paths);
         let log_path = self.inner.paths.logs_dir(system_id).join("bootstrap.log");
 
         for hook in &manifest.bootstrap {
@@ -1444,6 +1445,12 @@ impl KitbarEngine {
 
         for (k, v) in &manifest.env_exports {
             env.insert(k.clone(), expand_vars(v, data_dir, current_dir, &bin_dir));
+        }
+        for p in &manifest.path_exports {
+            let resolved = resolve_rel_path(current_dir, p);
+            if !extra_paths.contains(&resolved) {
+                extra_paths.push(resolved);
+            }
         }
         for (k, v) in &manifest.env {
             env.insert(k.clone(), expand_vars(v, data_dir, current_dir, &bin_dir));
@@ -1660,13 +1667,7 @@ fn expand_vars(raw: &str, data_dir: &Path, current_dir: &Path, bin_dir: &Path) -
 }
 
 fn prepend_path_env(env: &mut BTreeMap<String, String>, extra_paths: &[PathBuf]) {
-    if extra_paths.is_empty() {
-        return;
-    }
-    let mut all = extra_paths.to_vec();
-    if let Some(sys_path) = std::env::var_os("PATH") {
-        all.extend(std::env::split_paths(&sys_path));
-    }
+    let all = crate::env::merge_path_entries(extra_paths);
     if let Ok(joined) = std::env::join_paths(all) {
         env.insert("PATH".into(), joined.to_string_lossy().to_string());
     }

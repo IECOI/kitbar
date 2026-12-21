@@ -1,7 +1,6 @@
 use std::collections::HashSet;
 use std::fs;
 use std::net::TcpListener;
-use std::path::PathBuf;
 
 use chrono::Utc;
 use kitbar_protocol::ipc::{DoctorCheckItem, DoctorReport, DoctorStatus};
@@ -206,6 +205,9 @@ pub fn apply_path_shim_fix(paths: &KitbarPaths) -> Result<bool> {
             atomic_write(&home.join(".zshrc"), export_line.as_bytes())?;
             modified = true;
         }
+        if modified {
+            crate::env::refresh_system_path_cache();
+        }
         Ok(modified)
     }
 
@@ -216,17 +218,33 @@ pub fn apply_path_shim_fix(paths: &KitbarPaths) -> Result<bool> {
     }
 }
 
-fn is_dir_in_path(target: &PathBuf) -> bool {
-    let Some(path_var) = std::env::var_os("PATH") else {
-        return false;
-    };
-    let canon_target = fs::canonicalize(target).unwrap_or_else(|_| target.clone());
-    std::env::split_paths(&path_var).any(|p| {
-        if p == *target {
+fn is_dir_in_path(target: &std::path::Path) -> bool {
+    let canon_target = fs::canonicalize(target).unwrap_or_else(|_| target.to_path_buf());
+    let in_effective_path = crate::env::system_path_entries().into_iter().any(|p| {
+        if p == target {
             return true;
         }
         fs::canonicalize(&p)
             .map(|c| c == canon_target)
             .unwrap_or(false)
-    })
+    });
+    if in_effective_path {
+        return true;
+    }
+
+    #[cfg(unix)]
+    {
+        if let Some(home) = dirs::home_dir() {
+            let marker = target.to_string_lossy().to_string();
+            for rc_name in [".zshrc", ".bashrc", ".zprofile"] {
+                if let Ok(content) = fs::read_to_string(home.join(rc_name)) {
+                    if content.contains(&marker) {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+
+    false
 }
