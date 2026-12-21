@@ -2087,6 +2087,7 @@ dependencies = [
  "kitbar-core",
  "kitbar-protocol",
  "serde_json",
+ "static_vcruntime",
  "tokio",
 ]
 
@@ -2160,6 +2161,7 @@ dependencies = [
  "kitbar-protocol",
  "serde",
  "serde_json",
+ "static_vcruntime",
  "tokio",
  "tracing",
  "tracing-appender",

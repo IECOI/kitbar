@@ -65,3 +65,20 @@ jobs:
 
       - name: Run Rust workspace tests
         run: cargo test --workspace
+
+      - name: Verify Windows sidecars do not depend on VCRUNTIME140.dll
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          cargo build -p kitbard -p kitbar-cli
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $dumpbin = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find "VC\Tools\MSVC\**\dumpbin.exe" | Select-Object -First 1
+          if (-not $dumpbin) { throw "dumpbin.exe not found" }
+          foreach ($bin in @("target\debug\kitbard.exe", "target\debug\kitbar.exe")) {
+            $deps = & $dumpbin /dependents $bin | Out-String
+            Write-Host "=== $bin ==="
+            Write-Host $deps
+            if ($deps -match "VCRUNTIME140") {
+              throw "$bin still dynamically depends on VCRUNTIME140*.dll"
+            }
+          }
