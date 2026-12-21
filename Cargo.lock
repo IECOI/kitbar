@@ -2080,7 +2080,7 @@ dependencies = [
 
 [[package]]
 name = "kitbar-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -2092,7 +2092,7 @@ dependencies = [
 
 [[package]]
 name = "kitbar-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "dirs 6.0.0",
@@ -2118,7 +2118,7 @@ dependencies = [
 
 [[package]]
 name = "kitbar-desktop"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "kitbar-core",
@@ -2139,7 +2139,7 @@ dependencies = [
 
 [[package]]
 name = "kitbar-protocol"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "semver",
@@ -2151,7 +2151,7 @@ dependencies = [
 
 [[package]]
 name = "kitbard"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "clap",
