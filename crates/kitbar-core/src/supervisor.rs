@@ -378,11 +378,35 @@ async fn run_supervisor_loop(
                 break;
             }
             Err(err) => {
+                let detail = match &err {
+                    KitbarError::Process(msg) => msg.clone(),
+                    other => other.to_string(),
+                };
+                warn!(
+                    system_id = %cfg.system_id,
+                    command = %cfg.command,
+                    error = %detail,
+                    "拉起托管服务进程失败"
+                );
+                let log_line = format!("[KITBAR] 启动失败: {detail}");
+                RotatingLogWriter::new(log_file.clone()).write_line(&log_line);
+                {
+                    let mut buf = logs.write().await;
+                    if buf.len() >= MAX_MEMORY_LOG_LINES {
+                        buf.pop_front();
+                    }
+                    buf.push_back(log_line.clone());
+                }
+                let _ = events_tx.send(DaemonEvent::LogLine {
+                    system_id: cfg.system_id.clone(),
+                    line: log_line,
+                });
+
                 let mut w = telemetry.write().await;
                 w.state = Some(SystemRunState::Error);
                 w.pid = None;
                 w.started_at = None;
-                w.last_error = Some(format!("拉起进程失败: {err}"));
+                w.last_error = Some(detail);
                 let _ = state_changed_tx.send(());
                 break;
             }
@@ -569,7 +593,8 @@ pub async fn run_bootstrap_hook(
     env: &BTreeMap<String, String>,
     log_path: &Path,
 ) -> Result<()> {
-    let mut cmd = Command::new(resolve_command_path(work_dir, command));
+    let resolved_cmd = resolve_command_path(work_dir, command, env);
+    let mut cmd = Command::new(&resolved_cmd);
     cmd.current_dir(work_dir)
         .args(args)
         .envs(env)
@@ -582,16 +607,31 @@ pub async fn run_bootstrap_hook(
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
 
-    let output = tokio::time::timeout(Duration::from_secs(30), cmd.output())
-        .await
-        .map_err(|_| KitbarError::BootstrapFailed {
-            hook: command.to_string(),
-            detail: "执行超时（>30s）".to_string(),
-        })?
-        .map_err(|e| KitbarError::BootstrapFailed {
-            hook: command.to_string(),
-            detail: e.to_string(),
-        })?;
+    let output = match tokio::time::timeout(Duration::from_secs(30), cmd.output()).await {
+        Ok(Ok(output)) => output,
+        Ok(Err(e)) => {
+            let detail = e.to_string();
+            append_bootstrap_log(
+                log_path,
+                &format!("=== bootstrap `{command}` failed: {detail} ==="),
+            );
+            return Err(KitbarError::BootstrapFailed {
+                hook: command.to_string(),
+                detail,
+            });
+        }
+        Err(_) => {
+            let detail = "执行超时（>30s）".to_string();
+            append_bootstrap_log(
+                log_path,
+                &format!("=== bootstrap `{command}` failed: {detail} ==="),
+            );
+            return Err(KitbarError::BootstrapFailed {
+                hook: command.to_string(),
+                detail,
+            });
+        }
+    };
 
     if let Some(parent) = log_path.parent() {
         let _ = fs::create_dir_all(parent);
@@ -626,15 +666,29 @@ pub async fn is_tcp_port_bound(port: u16) -> bool {
     .unwrap_or(false)
 }
 
-fn resolve_command_path(work_dir: &Path, command: &str) -> PathBuf {
+fn append_bootstrap_log(log_path: &Path, line: &str) {
+    if let Some(parent) = log_path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(log_path) {
+        let _ = writeln!(file, "{line}");
+    }
+}
+
+fn resolve_command_path(
+    work_dir: &Path,
+    command: &str,
+    env: &BTreeMap<String, String>,
+) -> PathBuf {
     let p = Path::new(command);
     if p.is_absolute() {
         p.to_path_buf()
     } else if command.contains('/') || command.contains('\\') {
         work_dir.join(p)
     } else {
-        // Plain command name (e.g. "node", "python3") resolved via PATH.
-        p.to_path_buf()
+        // Resolve plain command name (e.g. "node", "python3") against child `env["PATH"]`.
+        crate::env::resolve_executable_in_env(command, env)
+            .unwrap_or_else(|| p.to_path_buf())
     }
 }
 
@@ -643,7 +697,7 @@ struct ProcessTreeGuard;
 
 #[cfg(unix)]
 fn spawn_managed_process(cfg: &LaunchServiceConfig) -> Result<(Child, ProcessTreeGuard)> {
-    let mut cmd = Command::new(resolve_command_path(&cfg.work_dir, &cfg.command));
+    let mut cmd = Command::new(resolve_command_path(&cfg.work_dir, &cfg.command, &cfg.env));
     cmd.current_dir(&cfg.work_dir)
         .args(&cfg.args)
         .envs(&cfg.env)
@@ -654,7 +708,9 @@ fn spawn_managed_process(cfg: &LaunchServiceConfig) -> Result<(Child, ProcessTre
     // Place managed daemon into its own process group (pgid == child_pid) so killpg tears down the full tree.
     cmd.process_group(0);
 
-    let child = cmd.spawn().map_err(|e| KitbarError::Process(e.to_string()))?;
+    let child = cmd
+        .spawn()
+        .map_err(|e| KitbarError::Process(format!("无法执行命令 `{}`: {e}", cfg.command)))?;
     info!(system_id = %cfg.system_id, pid = ?child.id(), "已拉起托管进程组");
     Ok((child, ProcessTreeGuard))
 }
@@ -752,7 +808,7 @@ fn spawn_managed_process(cfg: &LaunchServiceConfig) -> Result<(Child, ProcessTre
         ));
     }
 
-    let mut cmd = Command::new(resolve_command_path(&cfg.work_dir, &cfg.command));
+    let mut cmd = Command::new(resolve_command_path(&cfg.work_dir, &cfg.command, &cfg.env));
     cmd.current_dir(&cfg.work_dir)
         .args(&cfg.args)
         .envs(&cfg.env)
@@ -766,7 +822,10 @@ fn spawn_managed_process(cfg: &LaunchServiceConfig) -> Result<(Child, ProcessTre
         Err(e) => {
             // SAFETY: Close job handle on spawn failure.
             unsafe { CloseHandle(job) };
-            return Err(KitbarError::Process(e.to_string()));
+            return Err(KitbarError::Process(format!(
+                "无法执行命令 `{}`: {e}",
+                cfg.command
+            )));
         }
     };
 

@@ -11,7 +11,7 @@ use kitbar_core::paths::KitbarPaths;
 use kitbar_core::registry::{compute_file_sha256, current_platform_key, extract_archive_safe, RegistryClient};
 use kitbar_core::slots::{gc_old_releases, install_release, list_installed_versions, resolve_current_dir, switch_current};
 #[cfg(unix)]
-use kitbar_core::supervisor::{LaunchServiceConfig, ProcessSupervisor};
+use kitbar_core::supervisor::{run_bootstrap_hook, LaunchServiceConfig, ProcessSupervisor};
 use kitbar_core::{KitbarEngine, KitbarError};
 use kitbar_protocol::ipc::SystemRunState;
 use kitbar_protocol::manifest::{
@@ -647,4 +647,106 @@ async fn multi_branch_release_notes_and_version_switching() {
     assert!(snap_ch.systems[0].branch_sync_needed);
 
     server_handle.abort();
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn bootstrap_hook_uses_child_path_and_logs_spawn_failure() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let tmp = TempDir::new().unwrap();
+    let bin_dir = tmp.path().join("custom-bin");
+    fs::create_dir_all(&bin_dir).unwrap();
+    let script = bin_dir.join("kitbar-hook-echo");
+    fs::write(&script, "#!/bin/sh\necho hook-ok\n").unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let mut env = BTreeMap::new();
+    env.insert("PATH".into(), bin_dir.to_string_lossy().to_string());
+    let log_path = tmp.path().join("logs").join("bootstrap.log");
+
+    run_bootstrap_hook(tmp.path(), "kitbar-hook-echo", &[], &env, &log_path)
+        .await
+        .expect("bootstrap hook should resolve command from child env PATH");
+    let ok_log = fs::read_to_string(&log_path).unwrap();
+    assert!(ok_log.contains("hook-ok"), "expected hook stdout in bootstrap.log, got: {ok_log}");
+
+    let err = run_bootstrap_hook(tmp.path(), "missing-kitbar-hook-bin", &[], &env, &log_path)
+        .await
+        .expect_err("missing hook command should fail");
+    assert!(matches!(err, KitbarError::BootstrapFailed { .. }));
+
+    let fail_log = fs::read_to_string(&log_path).unwrap();
+    assert!(
+        fail_log.contains("missing-kitbar-hook-bin") && fail_log.contains("failed"),
+        "expected spawn failure details in bootstrap.log, got: {fail_log}"
+    );
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn supervisor_spawn_failure_logs_error_without_double_prefix() {
+    let tmp = TempDir::new().unwrap();
+    let paths = KitbarPaths::from_root(tmp.path());
+    paths.ensure_base_dirs().unwrap();
+
+    let (events_tx, _) = tokio::sync::broadcast::channel(16);
+    let (state_tx, _) = tokio::sync::mpsc::unbounded_channel();
+    let supervisor = ProcessSupervisor::new(paths.clone(), events_tx, state_tx);
+
+    let missing_cmd = "kitbar-nonexistent-daemon-cmd";
+    let mut env = BTreeMap::new();
+    env.insert("PATH".into(), tmp.path().to_string_lossy().to_string());
+
+    supervisor
+        .start_service(LaunchServiceConfig {
+            system_id: "broken-svc".into(),
+            work_dir: tmp.path().to_path_buf(),
+            command: missing_cmd.into(),
+            args: vec![],
+            env,
+            ports: vec![],
+            graceful_shutdown_ms: 500,
+            restart_policy: RestartPolicy {
+                enabled: false,
+                max_retries: 0,
+                initial_backoff_ms: 100,
+                max_backoff_ms: 500,
+            },
+            healthcheck: None,
+        })
+        .await
+        .unwrap();
+
+    let mut last_err = None;
+    let mut state = None;
+    for _ in 0..40 {
+        let tel = supervisor.telemetry_snapshot().await;
+        if let Some(entry) = tel.get("broken-svc") {
+            state = entry.state;
+            if entry.state == Some(SystemRunState::Error) {
+                last_err = entry.last_error.clone();
+                break;
+            }
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+
+    assert_eq!(state, Some(SystemRunState::Error));
+    let err_msg = last_err.expect("expected last_error on spawn failure");
+    assert!(
+        err_msg.contains(missing_cmd),
+        "expected command name in last_error, got: {err_msg}"
+    );
+    assert!(
+        !err_msg.contains("服务进程管理异常"),
+        "last_error should not contain redundant wrapper prefix, got: {err_msg}"
+    );
+
+    let log_content = fs::read_to_string(paths.service_log_file("broken-svc"))
+        .expect("service.log should be written on spawn failure");
+    assert!(
+        log_content.contains("[KITBAR] 启动失败:") && log_content.contains(missing_cmd),
+        "expected spawn failure line in service.log, got: {log_content}"
+    );
 }
