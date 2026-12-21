@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kitbar — 纯工具栏的团队内研系统管理工具</title>
+    <meta
+      name="description"
+      content="跨平台（macOS / Windows / Linux）纯菜单栏与系统托盘研发系统管理工具。免 Git 权限分发，统一纳管常驻服务、CLI 工具链与共享研发底座。"
+    />
+    <link rel="icon" type="image/png" href="./assets/favicon.png" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#download">跳至下载区域</a>
+
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <a class="brand" href="./">
+          <img src="./assets/icon.png" alt="" width="24" height="24" />
+          <span>Kitbar</span>
+        </a>
+        <nav class="nav" aria-label="主导航">
+          <a href="#download">下载安装包</a>
+          <a href="#capabilities">三态托管</a>
+          <a href="#architecture">核心机制</a>
+          <a href="#quickstart">快速开始</a>
+          <a
+            class="nav-repo"
+            href="https://github.com/IECOI/kitbar"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="container hero-grid">
+          <div class="hero-copy">
+            <div class="version-line">
+              <span class="status-dot healthy" aria-hidden="true"></span>
+              <span id="hero-version-text">最新版本 v0.1.0 · macOS / Windows / Linux</span>
+            </div>
+            <h1>纯工具栏里的团队内研系统底座</h1>
+            <p class="hero-desc">
+              不设厚重主窗口，不占 Dock 与任务栏。点击菜单栏或托盘图标即可完成团队常驻服务、自研 CLI 工具与共享研发底座的安装、切换分支、实时日志排查与无残留启停。
+            </p>
+            <div class="hero-actions">
+              <a
+                id="primary-download-btn"
+                class="btn btn-primary"
+                href="#download"
+              >
+                <span id="primary-download-label">下载安装包</span>
+              </a>
+              <a class="btn btn-secondary" href="#download">查看全部平台</a>
+              <a
+                class="btn-link"
+                href="https://github.com/IECOI/kitbar/releases/latest"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                更新日志
+              </a>
+            </div>
+            <p class="hero-meta" id="primary-download-meta">
+              全员免 Git 权限 · Artifact-First HTTP Registry · Ed25519 签名自动更新
+            </p>
+          </div>
+
+          <div class="hero-stage" aria-label="Kitbar 菜单栏弹窗交互演示">
+            <div class="macos-menubar">
+              <div class="menubar-left">
+                <span class="menubar-app">Kitbar</span>
+                <span>文件</span>
+                <span>同步</span>
+                <span>窗口</span>
+              </div>
+              <div class="menubar-right">
+                <span class="menubar-tray" id="demo-tray-indicator" title="Kitbar 托盘状态">
+                  <img src="./assets/favicon.png" alt="" width="14" height="14" />
+                  <span class="tray-dot" id="demo-tray-dot" aria-hidden="true"></span>
+                </span>
+                <span class="menubar-clock">11:54</span>
+              </div>
+            </div>
+
+            <div class="popover-frame" role="region" aria-label="Kitbar 弹窗模拟">
+              <div class="pop-header">
+                <div class="pop-team">
+                  <span class="status-dot healthy" id="demo-header-dot" aria-hidden="true"></span>
+                  <strong>IM-Engineering</strong>
+                  <span class="pop-channel">stable</span>
+                </div>
+                <div class="pop-tabs" role="tablist" aria-label="弹窗视图切换">
+                  <button
+                    type="button"
+                    class="pop-tab active"
+                    role="tab"
+                    aria-selected="true"
+                    data-pop-tab="systems"
+                  >
+                    系统
+                  </button>
+                  <button
+                    type="button"
+                    class="pop-tab"
+                    role="tab"
+                    aria-selected="false"
+                    data-pop-tab="logs"
+                  >
+                    日志
+                  </button>
+                  <button
+                    type="button"
+                    class="pop-tab"
+                    role="tab"
+                    aria-selected="false"
+                    data-pop-tab="doctor"
+                  >
+                    体检
+                  </button>
+                </div>
+              </div>
+
+              <div class="pop-body" id="pop-panel-systems" data-pop-panel="systems">
+                <div class="pop-notice" id="demo-notice">
+                  发现 1 个可用更新（免 Git · 来自团队 Registry）
+                </div>
+
+                <article class="pop-card" data-service="runtime">
+                  <div class="pop-card-head">
+                    <div class="pop-card-title">
+                      <span class="status-dot healthy" aria-hidden="true"></span>
+                      <span>IM 研发基础底座</span>
+                    </div>
+                    <span class="pop-ver">v1.0.0</span>
+                  </div>
+                  <div class="pop-card-meta">runtime · 已加载 3 个环境变量与内部 CA</div>
+                </article>
+
+                <article class="pop-card" id="demo-gateway-card">
+                  <div class="pop-card-head">
+                    <div class="pop-card-title">
+                      <span class="status-dot healthy" id="demo-gw-dot" aria-hidden="true"></span>
+                      <span>IM 本地联调网关</span>
+                    </div>
+                    <div class="pop-card-right">
+                      <span class="pop-ver" id="demo-gw-ver">v1.0.0</span>
+                      <button
+                        type="button"
+                        class="pill-btn pill-upgrade"
+                        id="demo-upgrade-btn"
+                      >
+                        升级 v1.1.0
+                      </button>
+                    </div>
+                  </div>
+                  <div class="pop-card-meta" id="demo-gw-meta">
+                    daemon · 端口 18080 · 运行中 · 健康 200 OK
+                  </div>
+                  <div class="pop-card-actions">
+                    <button type="button" class="mini-btn" id="demo-toggle-btn">
+                      停止
+                    </button>
+                    <button type="button" class="mini-btn" id="demo-rollback-btn" hidden>
+                      回滚 v1.0.0
+                    </button>
+                    <span class="mini-hint" id="demo-slot-hint">槽位 current</span>
+                  </div>
+                </article>
+
+                <article class="pop-card">
+                  <div class="pop-card-head">
+                    <div class="pop-card-title">
+                      <span class="status-dot healthy" aria-hidden="true"></span>
+                      <span>IM 研发工具集 CLI</span>
+                    </div>
+                    <span class="pop-ver">v2.1.0</span>
+                  </div>
+                  <div class="pop-card-meta">cli · 已注入 ~/.kitbar/bin/im</div>
+                </article>
+              </div>
+
+              <div class="pop-body" id="pop-panel-logs" data-pop-panel="logs" hidden>
+                <div class="log-box" id="demo-log-box" aria-live="polite">
+                  <div>[11:52:04] INFO kitbard: IPC ready at ~/.kitbar/run/kitbard.sock</div>
+                  <div>[11:52:05] INFO demo-env: exported TEAM_RUNTIME_READY=true</div>
+                  <div>[11:52:06] INFO demo-gateway: listening on 127.0.0.1:18080 (v1.0.0)</div>
+                  <div>[11:52:08] INFO healthcheck: GET /healthz 200 OK (4ms)</div>
+                  <div>[11:53:40] INFO registry: synced catalog.json (stable)</div>
+                </div>
+              </div>
+
+              <div class="pop-body" id="pop-panel-doctor" data-pop-panel="doctor" hidden>
+                <div class="doctor-list">
+                  <div class="doctor-row">
+                    <span>守护进程 kitbard IPC</span>
+                    <span class="doctor-ok">正常</span>
+                  </div>
+                  <div class="doctor-row">
+                    <span>HTTP Registry 连通性（免 Git）</span>
+                    <span class="doctor-ok">正常</span>
+                  </div>
+                  <div class="doctor-row">
+                    <span>~/.kitbar/bin PATH 注入</span>
+                    <span class="doctor-ok">正常</span>
+                  </div>
+                  <div class="doctor-row">
+                    <span>共享 runtime 与内部根证书</span>
+                    <span class="doctor-ok">正常</span>
+                  </div>
+                  <div class="doctor-row">
+                    <span>托管端口占用检测（18080）</span>
+                    <span class="doctor-ok">正常</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pop-footer">
+                <span>环境体检: 正常</span>
+                <span>日志 · 退出 Kitbar</span>
+              </div>
+            </div>
+            <p class="stage-caption">可点击上方标签、「升级 v1.1.0」与「停止 / 启动」体验交互</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="download">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <h2>下载安装包</h2>
+              <p class="section-sub">
+                每个正式版本均由 GitHub Actions 在四平台并行构建，附带 Ed25519 签名与 <code>latest.json</code> 自动更新清单。
+              </p>
+            </div>
+            <div class="release-status" id="release-status">
+              <span id="release-tag">v0.1.0</span>
+              <span id="release-date">来自 GitHub Releases</span>
+            </div>
+          </div>
+
+          <div class="download-list" id="download-list">
+            <div class="download-row" data-platform="macos-arm64">
+              <div class="dl-info">
+                <strong>macOS（Apple Silicon）</strong>
+                <span class="dl-sub">M1 / M2 / M3 / M4 系列芯片 · <code>aarch64.dmg</code></span>
+              </div>
+              <div class="dl-meta">
+                <span class="dl-file">等待读取发布资产</span>
+              </div>
+              <a
+                class="btn btn-row"
+                href="https://github.com/IECOI/kitbar/releases/latest"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                下载 DMG
+              </a>
+            </div>
+
+            <div class="download-row" data-platform="macos-x64">
+              <div class="dl-info">
+                <strong>macOS（Intel）</strong>
+                <span class="dl-sub">x86_64 处理器 · <code>x64.dmg</code></span>
+              </div>
+              <div class="dl-meta">
+                <span class="dl-file">等待读取发布资产</span>
+              </div>
+              <a
+                class="btn btn-row"
+                href="https://github.com/IECOI/kitbar/releases/latest"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                下载 DMG
+              </a>
+            </div>
+
+            <div class="download-row" data-platform="windows-x64">
+              <div class="dl-info">
+                <strong>Windows（x64）</strong>
+                <span class="dl-sub">Windows 10 / 11 · WebView2 运行时 · <code>setup.exe</code> / <code>.msi</code></span>
+              </div>
+              <div class="dl-meta">
+                <span class="dl-file">等待读取发布资产</span>
+              </div>
+              <a
+                class="btn btn-row"
+                href="https://github.com/IECOI/kitbar/releases/latest"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                下载安装包
+              </a>
+            </div>
+
+            <div class="download-row" data-platform="linux-x64">
+              <div class="dl-info">
+                <strong>Linux（x64）</strong>
+                <span class="dl-sub">支持 AppIndicator 系统托盘 · <code>.AppImage</code> / <code>.deb</code></span>
+              </div>
+              <div class="dl-meta">
+                <span class="dl-file">等待读取发布资产</span>
+              </div>
+              <a
+                class="btn btn-row"
+                href="https://github.com/IECOI/kitbar/releases/latest"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                下载安装包
+              </a>
+            </div>
+          </div>
+
+          <div class="update-note">
+            <strong>安全自动更新：</strong>
+            已安装用户可在托盘右键菜单选择「检查 Kitbar 更新」，客户端会先下载并验证 Ed25519 签名，再优雅停止 <code>kitbard</code> 及全部托管子进程树后完成替换重启。本地目录 <code>~/.kitbar/</code> 或 <code>%LOCALAPPDATA%\Kitbar\</code> 中的配置、缓存与数据全程保留。
+          </div>
+        </div>
+      </section>
+
+      <section class="section section-alt" id="capabilities">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <h2>一套清单纳管三种形态</h2>
+              <p class="section-sub">
+                业务仓库发布预编译归档与声明式 <code>manifest.json</code>，团队成员无需接触 Git 或本地编译即可一键运行。
+              </p>
+            </div>
+            <div class="kind-tabs" role="tablist" aria-label="托管形态切换">
+              <button
+                type="button"
+                class="kind-tab active"
+                role="tab"
+                aria-selected="true"
+                data-kind="daemon"
+              >
+                daemon 常驻服务
+              </button>
+              <button
+                type="button"
+                class="kind-tab"
+                role="tab"
+                aria-selected="false"
+                data-kind="cli"
+              >
+                cli 工具链
+              </button>
+              <button
+                type="button"
+                class="kind-tab"
+                role="tab"
+                aria-selected="false"
+                data-kind="runtime"
+              >
+                runtime 研发底座
+              </button>
+            </div>
+          </div>
+
+          <div class="manifest-grid">
+            <div class="manifest-desc">
+              <h3 id="kind-title">本地常驻服务、Web 控制台与代理网关</h3>
+              <p id="kind-body">
+                由 Rust 守护进程 kitbard 按依赖拓扑自动拉起，内置 HTTP / TCP 健康探针、退避重启、按大小轮转日志以及浏览器控制台快捷入口。
+              </p>
+              <ul class="manifest-points" id="kind-points">
+                <li>支持多分支切换（stable / beta / 特性分支）与任意历史版本回滚</li>
+                <li>升级时先下载解压新槽位，再优雅停旧起新，避免文件被占用</li>
+                <li>持久化目录 data/ 跨版本升级与回滚完整保留</li>
+              </ul>
+            </div>
+
+            <div class="code-panel">
+              <div class="code-head">
+                <span id="kind-filename">manifest.json · daemon</span>
+                <button type="button" class="copy-btn" data-copy-target="manifest-code">
+                  复制
+                </button>
+              </div>
+              <pre><code id="manifest-code"></code></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="architecture">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <h2>为工程稳定性设计的四条底线</h2>
+              <p class="section-sub">
+                UI 壳与后台控制平面双进程分离，使用零 TCP 端口占用的本地 IPC（Unix Socket / Windows Named Pipe）。
+              </p>
+            </div>
+          </div>
+
+          <div class="pillar-grid">
+            <div class="pillar-item">
+              <h3>免 Git 分发与离线缓存</h3>
+              <p>
+                通过 HTTPS / OSS Registry 拉取 <code>catalog.json</code> 与预编译平台包并校验 SHA256。断网或未连 VPN 时自动回退本地缓存清单，已安装服务照常运行。
+              </p>
+            </div>
+            <div class="pillar-item">
+              <h3>零僵尸进程树回收</h3>
+              <p>
+                Unix 下以独立进程组（<code>process_group(0)</code>）启动并通过 <code>killpg</code> 优雅清理；Windows 下绑定 Win32 Job Object（<code>KILL_ON_JOB_CLOSE</code>），退出无端口残留。
+              </p>
+            </div>
+            <div class="pillar-item">
+              <h3>不可变槽位与秒级回滚</h3>
+              <p>
+                所有版本解压至独立的 <code>releases/&lt;ver&gt;/</code> 目录，通过原子切换 <code>current</code> 指针与 Shim 脚本完成升级，异常时可一键切回上一版本。
+              </p>
+            </div>
+            <div class="pillar-item">
+              <h3>纯托盘常驻与本地隔离</h3>
+              <p>
+                macOS 采用 <code>ActivationPolicy::Accessory</code>，Windows 与 Linux 设置 <code>skip_taskbar(true)</code>。不污染全局 <code>/usr/local/bin</code> 或系统运行时。
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section-alt" id="quickstart">
+        <div class="container quickstart-grid">
+          <div class="code-panel">
+            <div class="code-head">
+              <span>常用终端命令（kitbar CLI）</span>
+              <button type="button" class="copy-btn" data-copy-target="cli-code">
+                复制
+              </button>
+            </div>
+            <pre><code id="cli-code">kitbar status                         # 查看全部托管系统状态
+kitbar sync                           # 同步团队 Registry 清单
+kitbar upgrade demo-gateway           # 升级到当前分支最新版
+kitbar branch demo-gateway beta       # 切换分支并立即应用
+kitbar switch demo-gateway 1.0.0      # 切换到指定历史版本
+kitbar rollback demo-gateway          # 秒级回滚上一本地版本
+kitbar doctor                         # 运行环境自检
+kitbar shutdown                       # 停止 kitbard 与全部子进程树</code></pre>
+          </div>
+
+          <div class="code-panel">
+            <div class="code-head">
+              <span>隔离本地目录规范（~/.kitbar/）</span>
+              <button type="button" class="copy-btn" data-copy-target="tree-code">
+                复制
+              </button>
+            </div>
+            <pre><code id="tree-code">~/.kitbar/  (Windows: %LOCALAPPDATA%\Kitbar\)
+├── config.toml              # Registry、通道、Dev Override
+├── state.json               # 已安装版本与启停偏好
+├── run/
+│   ├── kitbard.lock         # 单实例排他文件锁
+│   └── kitbard.sock         # 本地 IPC（Win: \\.\pipe\kitbard）
+├── bin/                     # CLI 统一 Shim 入口
+├── runtimes/                # 隔离便携运行时
+├── systems/&lt;id&gt;/
+│   ├── releases/&lt;ver&gt;/      # 不可变版本槽位
+│   ├── current              # 原子切换指针
+│   ├── data/                # 持久化数据（跨版本保留）
+│   └── logs/                # 自动轮转服务日志
+└── cache/registry/          # 离线降级缓存</code></pre>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="container footer-inner">
+        <div class="footer-brand">
+          <img src="./assets/favicon.png" alt="" width="18" height="18" />
+          <span>Kitbar · IECOI/kitbar · MIT License</span>
+        </div>
+        <div class="footer-links">
+          <a
+            href="https://github.com/IECOI/kitbar/blob/main/docs/PLAN.md"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            架构规划
+          </a>
+          <a
+            href="https://github.com/IECOI/kitbar/blob/main/docs/RELEASE.md"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            发版文档
+          </a>
+          <a
+            href="https://github.com/IECOI/kitbar/releases"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            历史版本
+          </a>
+          <a
+            href="https://github.com/IECOI/kitbar"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            源码仓库
+          </a>
+        </div>
+      </div>
+    </footer>
+
+    <script src="./app.js" defer></script>
+  </body>
+</html>

@@ -2,7 +2,9 @@
 
 跨平台（macOS / Windows / Linux）团队内部研发系统统一管理工具——参考 QoderWake “打开即就绪 + 后台守护进程”理念，**只保留 Toolbar（菜单栏 / 系统托盘）**，通过无 Git 权限的 **Artifact-First HTTP Registry** 统一纳管团队常驻服务（`daemon`）、自研命令行（`cli`）与共享研发底座（`runtime`）。
 
-详细架构规划见 [docs/PLAN.md](./docs/PLAN.md)。
+- **下载首页（GitHub Pages）**：https://iecoi.github.io/kitbar/
+- **安装包与更新清单（Releases）**：https://github.com/IECOI/kitbar/releases
+- **详细架构规划**：[docs/PLAN.md](./docs/PLAN.md)
 
 ## 快速开始（本地零依赖端到端体验）
 

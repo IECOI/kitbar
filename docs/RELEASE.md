@@ -22,11 +22,11 @@ pnpm --filter @kitbar/desktop tauri signer generate -w ~/.tauri/kitbar.key
 
 打开仓库 **Settings → Secrets and variables → Actions**，添加以下配置：
 
-| 类型 | 名称 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- |
-| Secret | `TAURI_SIGNING_PRIVATE_KEY` | 是 | `~/.tauri/kitbar.key` 文件的完整文本内容 |
-| Secret | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | 否 | 若生成私钥时设置了密码，填入对应密码 |
-| Secret 或 Variable | `TAURI_SIGNING_PUBLIC_KEY` | 条件必填 | 若未写入 `tauri.conf.json`，则必须在此处配置 `~/.tauri/kitbar.key.pub` 内容 |
+| 类型                | 名称                                   | 必填   | 说明                                                           |
+| :---------------- | :----------------------------------- | :--- | :----------------------------------------------------------- |
+| Secret            | `TAURI_SIGNING_PRIVATE_KEY`          | 是    | `~/.tauri/kitbar.key` 文件的完整文本内容                              |
+| Secret            | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | 否    | 若生成私钥时设置了密码，填入对应密码                                           |
+| Secret 或 Variable | `TAURI_SIGNING_PUBLIC_KEY`           | 条件必填 | 若未写入 `tauri.conf.json`，则必须在此处配置 `~/.tauri/kitbar.key.pub` 内容 |
 
 也可以直接把公钥内容提交到 `apps/desktop/src-tauri/tauri.conf.json` 的 `plugins.updater.pubkey` 字段中（公钥可公开，推荐方式）。
 
