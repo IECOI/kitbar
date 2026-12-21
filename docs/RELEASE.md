@@ -47,29 +47,40 @@ pnpm --filter @kitbar/desktop tauri signer generate -w ~/.tauri/kitbar.key
 
 ---
 
-## 2. 日常发版步骤
+## 2. 日常发版步骤（GitHub Flow）
 
-1. **统一递增版本号**（同步更新 `Cargo.toml`、`package.json`、`apps/desktop/package.json`、`apps/desktop/src-tauri/tauri.conf.json`）：
+1. **从最新 `main` 创建发版分支并统一递增版本号**（同步更新 `Cargo.toml`、`package.json`、`apps/desktop/package.json`、`apps/desktop/src-tauri/tauri.conf.json`）：
 
    ```bash
+   git checkout main && git pull origin main
+   git checkout -b chore/release-v0.2.0
    pnpm release:bump 0.2.0
    ```
 
    预发布版本（如 `0.2.0-beta.1`）会被 Release Workflow 自动标记为 `prerelease: true`。
 
-2. **提交并推送版本 Tag**：
+2. **提交发版分支并通过 PR 合并至 `main`**：
 
    ```bash
    git add Cargo.toml package.json apps/desktop/package.json apps/desktop/src-tauri/tauri.conf.json
    git commit -m "chore(release): v0.2.0"
-   git tag v0.2.0
-   git push origin main --tags
+   git push -u origin chore/release-v0.2.0
    ```
 
-3. **观察 GitHub Actions**：
+   在 GitHub 创建 Pull Request 指向 `main`，等待三端 CI（`ubuntu-22.04` / `macos-latest` / `windows-latest`）全部通过后再合并。
+
+3. **在 `main` 上打 Annotated Tag 并推送触发发版**：
+
+   ```bash
+   git checkout main && git pull origin main
+   git tag -a v0.2.0 -m "Kitbar v0.2.0"
+   git push origin v0.2.0
+   ```
+
+4. **观察 GitHub Actions**：
    - `.github/workflows/release.yml` 会先校验 Tag 与 `Cargo.toml` / `tauri.conf.json` 版本一致。
    - 并行构建 4 个目标平台：`aarch64-apple-darwin`、`x86_64-apple-darwin`、`x86_64-pc-windows-msvc`、`x86_64-unknown-linux-gnu`。
-   - 每个平台先运行 `node scripts/prepare-sidecars.mjs --target <triple>` 编译并放置内置 sidecar（`kitbard` 与 `kitbar`），再由 `tauri-apps/tauri-action@v0` 签名打包并汇总生成 `latest.json` 发布到 GitHub Releases。
+   - 每个平台先运行 `node scripts/prepare-sidecars.mjs --target <triple>` 编译并放置内置 sidecar（`kitbard` 与 `kitbar`），再由 `tauri-apps/tauri-action@v0` 签名打包上传至 Draft Release，全部完成后由 `finalize-release` 原子转正发布并附带 `latest.json`。
 
 也可以在 GitHub Actions 页面手动触发 `Release` Workflow（默认生成 Draft Release 便于审核）。
 

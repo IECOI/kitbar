@@ -51,7 +51,7 @@ Reference architecture & roadmap: [`docs/PLAN.md`](./docs/PLAN.md).
 
 ## 3. Code Quality & Verification Gates
 
-- Read relevant skills in `.agents/skills/` before modifying Tauri tray/IPC/capabilities, Rust concurrency/error handling, or Popover UI components.
+- Read relevant skills in `.agents/skills/` before modifying Tauri tray/IPC/capabilities, Rust concurrency/error handling, CI/Release workflows or self-updater code (`.agents/skills/kitbar-release-and-ci/`), or Popover UI components.
 - Never commit hardcoded personal or username-specific absolute paths (e.g., `/Users/<user>/...` or `C:\Users\<user>\...`) in repository docs, manifests, or examples — always use relative paths, `~`, or generic placeholders such as `<repo-root>`.
 - Preserve unrelated comments and keep OS-specific unsafe blocks minimal and well-documented (`// SAFETY: ...`).
 - Before claiming any implementation change is complete, run:
@@ -60,3 +60,17 @@ Reference architecture & roadmap: [`docs/PLAN.md`](./docs/PLAN.md).
   cargo check --workspace
   pnpm --filter @kitbar/desktop typecheck && pnpm --filter @kitbar/desktop build
   ```
+
+---
+
+## 4. Git Branching, PR & Release Workflow (GitHub Flow)
+
+- **`main` is protected and always releasable**: never commit or push directly to `main`.
+- **Short-lived branches** created from the latest `main`:
+  - `feat/<topic>` — new features
+  - `fix/<topic>` — bug fixes
+  - `chore/<topic>` — tooling, CI, dependencies, skills, and version bumps (`chore/release-vX.Y.Z`)
+  - `docs/<topic>` — documentation and GitHub Pages (`site/`)
+- **PR & CI Gate**: every change must go through a Pull Request targeting `main` and merge only after all three CI jobs pass (`Check (ubuntu-22.04)`, `Check (macos-latest)`, `Check (windows-latest)`).
+- **Tag-based Releases**: after merging `chore/release-vX.Y.Z` to `main` and confirming CI is green, create an annotated tag `vX.Y.Z` on `main` and push the tag to trigger `.github/workflows/release.yml`. Create `release/vX.Y` maintenance branches only when hotfixing an older minor line.
+- **Remote hygiene**: never hardcode personal SSH host aliases or user paths in repository scripts or configs; configure local `origin` per developer environment.

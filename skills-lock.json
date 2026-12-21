@@ -42,6 +42,13 @@
       "source": "full-stack-skills/tauri-skills",
       "sourceType": "github"
     },
+    "tauri-app-updater": {
+      "commit": "ec476b097e46d9cc9a41dd0409efb9e2376fa059",
+      "computedHash": "0aafdadf77440395559d1f5f9addaf719c7c090ba6dfaebc8cad6a0a1a56a7be",
+      "skillPath": "skills/tauri-app-updater/SKILL.md",
+      "source": "full-stack-skills/tauri-skills",
+      "sourceType": "github"
+    },
     "tauri-ipc": {
       "commit": "ec476b097e46d9cc9a41dd0409efb9e2376fa059",
       "computedHash": "9a9c2d5003bbb4a0149d192719e5abad9703ee43681f79279459672683fdc307",
@@ -54,6 +61,20 @@
       "computedHash": "f283f4baf9447b7d56ea73176a1a8cad36d688ea0ed5130b47a6837c2719cf9c",
       "skillPath": "skills/tauri-security/SKILL.md",
       "source": "full-stack-skills/tauri-skills",
+      "sourceType": "github"
+    },
+    "tauri-updater-github-releases": {
+      "commit": "84027ad8a52cc46ef5fd5a7ab56bc83a3529a2a6",
+      "computedHash": "649aa0b702898614dca689ab7bbf32ff0e490596f83cc4ab31a39f5965caa6fa",
+      "skillPath": "plugins/stuffbucket/catalog/tauri-updater-github-releases/SKILL.md",
+      "source": "stuffbucket/skills",
+      "sourceType": "github"
+    },
+    "unsafe-checker": {
+      "commit": "5c40d3ad785193231b7d0dbfb8e1eb447e5edd94",
+      "computedHash": "7a474d999350c2eb6ff0420502e4b78e0ac26b87b5328b4b1ff0824edd89cfcf",
+      "skillPath": "skills/unsafe-checker/SKILL.md",
+      "source": "actionbook/rust-skills",
       "sourceType": "github"
     },
     "vercel-react-best-practices": {

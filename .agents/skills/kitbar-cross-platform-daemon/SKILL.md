@@ -60,3 +60,11 @@ Every `daemon` service launched by `kitbard` must guarantee full child + grandch
   - Intercept `WindowEvent::CloseRequested` and call `api.prevent_close(); window.hide();`.
   - Hide on `WindowEvent::Focused(false)` unless the user toggled **Pin** mode in the Popover header.
   - On explicit "退出 Kitbar" action: if `keep_daemon_on_quit == false` (default), send `shutdown_daemon` over IPC and wait briefly for confirmation before `app.exit(0)`.
+
+## 5. Windows & Linux Cross-Platform Compilation Pre-check
+
+Because local macOS/Linux builds do not compile `#[cfg(windows)]` branches, verify the following before opening a PR:
+
+- **`windows-sys` feature gates**: before adding or using any `windows_sys::Win32::*` symbol, grep its definition in `~/.cargo/registry/src/.../windows-sys-*` to confirm every `#[cfg(feature = "...")]` prerequisite is enabled in root `Cargo.toml` (for example, `CreateJobObjectW` requires `Win32_Security` in addition to `Win32_System_JobObjects`).
+- **Condition-gate Unix-only imports and test helpers**: wrap imports used exclusively in Unix code or `#[cfg(unix)]` tests (e.g., `atomic_write`, `Duration`, `ProcessSupervisor`, `RestartPolicy`) with `#[cfg(unix)]` so Windows builds stay warning-free.
+- **Avoid redundant imports & dependencies**: do not import `std::os::windows::io::AsRawHandle` when calling Tokio's inherent `Child::raw_handle()`, and remove unused crates from crate `Cargo.toml` manifests (e.g., `fs2` belongs only in `crates/kitbard`, not `crates/kitbar-core`).
