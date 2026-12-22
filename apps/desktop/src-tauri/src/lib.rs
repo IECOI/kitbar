@@ -1,9 +1,11 @@
+mod bug_report;
 mod daemon_bridge;
 mod tray;
 mod updater;
 
 use std::time::Duration;
 
+use bug_report::{BugReportBundle, BugReportContext, BugReportRequest};
 use daemon_bridge::{ensure_daemon_running, spawn_event_listener, AppBridgeState};
 use kitbar_core::KitbarPaths;
 use kitbar_protocol::ipc::{
@@ -204,6 +206,34 @@ async fn get_diagnostics(state: State<'_, AppBridgeState>) -> Result<String, Str
 }
 
 #[tauri::command]
+async fn get_bug_report_context(
+    state: State<'_, AppBridgeState>,
+) -> Result<BugReportContext, String> {
+    Ok(bug_report::get_context(&state).await)
+}
+
+#[tauri::command]
+async fn prepare_bug_report(
+    state: State<'_, AppBridgeState>,
+    request: BugReportRequest,
+) -> Result<BugReportBundle, String> {
+    Ok(bug_report::prepare_report(&state, &request).await)
+}
+
+#[tauri::command]
+async fn open_bug_report(
+    app: AppHandle,
+    state: State<'_, AppBridgeState>,
+    request: BugReportRequest,
+) -> Result<BugReportBundle, String> {
+    let bundle = bug_report::prepare_report(&state, &request).await;
+    app.opener()
+        .open_url(&bundle.issue_url, None::<&str>)
+        .map_err(|e| e.to_string())?;
+    Ok(bundle)
+}
+
+#[tauri::command]
 fn set_pinned(state: State<'_, AppBridgeState>, pinned: bool) {
     state.set_pinned(pinned);
 }
@@ -390,6 +420,9 @@ pub fn run() {
             fix_doctor,
             update_settings,
             get_diagnostics,
+            get_bug_report_context,
+            prepare_bug_report,
+            open_bug_report,
             set_pinned,
             hide_popover,
             open_external_url,

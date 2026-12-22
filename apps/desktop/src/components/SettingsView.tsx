@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  Bug,
   Download,
   FolderOpen,
   GitBranch,
@@ -19,6 +20,7 @@ interface SettingsViewProps {
   onCheckAppUpdate: () => void;
   onInstallAppUpdate: () => void;
   onResetBranch?: (systemId: string) => void;
+  onReportBug?: () => void;
 }
 
 const CHANNEL_LABEL: Record<string, string> = {
@@ -36,6 +38,7 @@ export function SettingsView({
   onCheckAppUpdate,
   onInstallAppUpdate,
   onResetBranch,
+  onReportBug,
 }: SettingsViewProps) {
   const [registryUrl, setRegistryUrl] = useState(snapshot.registryUrl);
   const [channel, setChannel] = useState(snapshot.channel);
@@ -294,6 +297,27 @@ export function SettingsView({
             </button>
           </div>
         </div>
+
+        {onReportBug ? (
+          <div className="kb-card p-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[11.5px] font-semibold text-[#1D1D1F]">问题反馈</div>
+                <div className="mt-0.5 text-[11px] text-[var(--kb-label-2)]">
+                  一键收集脱敏日志并前往 GitHub 提交 Bug
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onReportBug}
+                className="kb-focus inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-[#007AFF]/25 bg-[#007AFF]/[0.08] px-2.5 text-[11px] font-medium text-[#0062CE] hover:bg-[#007AFF]/[0.15] active:scale-95"
+              >
+                <Bug className="h-3.5 w-3.5" />
+                反馈 Bug
+              </button>
+            </div>
+          </div>
+        ) : null}
       </div>
     </div>
   );

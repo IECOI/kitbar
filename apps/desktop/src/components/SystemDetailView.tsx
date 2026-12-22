@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   ArrowLeft,
+  Bug,
   Check,
   ChevronDown,
   ChevronUp,
@@ -41,6 +42,7 @@ interface SystemDetailViewProps {
   onSwitchBranch: (branch: string | null, apply?: boolean) => void;
   onSwitchVersion: (version: string) => void;
   onAction: (action: SystemAction) => void;
+  onReportBug?: (errorHint: string | null) => void;
 }
 
 const STABILITY_BADGE: Record<string, { label: string; className: string }> = {
@@ -127,6 +129,7 @@ export function SystemDetailView({
   onSwitchBranch,
   onSwitchVersion,
   onAction,
+  onReportBug,
 }: SystemDetailViewProps) {
   const [tab, setTab] = useState<"overview" | "releases">(initialTab);
   const [branchFilter, setBranchFilter] = useState<"current" | "all">("current");
@@ -365,6 +368,17 @@ export function SystemDetailView({
                   <FolderOpen className="h-3 w-3" />
                   日志目录
                 </button>
+                {onReportBug ? (
+                  <button
+                    type="button"
+                    onClick={() => onReportBug(system.lastError)}
+                    title="带此系统日志上报 Bug"
+                    aria-label="带此系统日志上报 Bug"
+                    className="kb-focus inline-flex items-center gap-1 rounded-md bg-white/[0.08] px-1.5 py-0.5 text-[11px] text-[#F5F5F7] hover:bg-white/[0.15]"
+                  >
+                    <Bug className="h-3 w-3" />
+                  </button>
+                ) : null}
               </div>
             </div>
             <div

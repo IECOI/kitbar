@@ -187,11 +187,12 @@ pub fn setup_tray(
     let sync_item = MenuItem::with_id(app, "sync", "立即同步团队清单", true, None::<&str>)?;
     let update_item = MenuItem::with_id(app, "check_update", "检查 Kitbar 更新", true, None::<&str>)?;
     let logs_item = MenuItem::with_id(app, "logs", "打开日志目录", true, None::<&str>)?;
+    let bug_item = MenuItem::with_id(app, "bug_report", "反馈 Bug（GitHub）", true, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, "quit", "退出并停止全部服务", true, None::<&str>)?;
 
     let menu = Menu::with_items(
         app,
-        &[&toggle_item, &sync_item, &update_item, &logs_item, &quit_item],
+        &[&toggle_item, &sync_item, &update_item, &logs_item, &bug_item, &quit_item],
     )?;
 
     let app_for_menu = app.clone();
@@ -234,6 +235,16 @@ pub fn setup_tray(
                 let _ = app_for_menu
                     .opener()
                     .open_path(log_dir.to_string_lossy().to_string(), None::<&str>);
+            }
+            "bug_report" => {
+                if let Some(window) = app_for_menu.get_webview_window("main") {
+                    if !window.is_visible().unwrap_or(false) {
+                        toggle_popover(&app_for_menu, &state_for_menu, None, None);
+                    } else {
+                        let _ = window.set_focus();
+                    }
+                }
+                let _ = app_for_menu.emit_to("main", "kitbar://open-bug-report", ());
             }
             "quit" => {
                 let app_h = app_for_menu.clone();
