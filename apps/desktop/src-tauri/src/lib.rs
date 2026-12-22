@@ -348,6 +348,7 @@ pub fn run() {
                             );
                         }
                     }
+                    let _ = window.set_shadow(true);
                     let _ = window.set_effects(
                         EffectsBuilder::new()
                             .effect(Effect::Popover)

@@ -213,9 +213,109 @@ pub fn apply_path_shim_fix(paths: &KitbarPaths) -> Result<bool> {
 
     #[cfg(windows)]
     {
-        // Avoid touching Windows HKCU Registry during automated tests; rely on kitbar CLI / instructions unless needed.
-        Ok(false)
+        let bin_dir_str = bin_dir.to_string_lossy().to_string();
+        let current = read_windows_user_path()?;
+        let Some(updated) = append_windows_path_entry(&current, &bin_dir_str) else {
+            return Ok(false);
+        };
+        write_windows_user_path(&updated)?;
+        crate::env::refresh_system_path_cache();
+        Ok(true)
     }
+}
+
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+#[cfg(windows)]
+fn read_windows_user_path() -> Result<String> {
+    use std::os::windows::process::CommandExt;
+    use std::process::Command;
+
+    let output = Command::new("powershell.exe")
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "[Environment]::GetEnvironmentVariable('Path', 'User')",
+        ])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .map_err(|e| crate::error::KitbarError::Io(e))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(crate::error::KitbarError::Io(std::io::Error::other(
+            format!("读取 Windows 用户 PATH 失败: {}", stderr.trim()),
+        )));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout)
+        .trim_end_matches(['\r', '\n'])
+        .to_string())
+}
+
+#[cfg(windows)]
+fn write_windows_user_path(new_path: &str) -> Result<()> {
+    use std::os::windows::process::CommandExt;
+    use std::process::Command;
+
+    let output = Command::new("powershell.exe")
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "[Environment]::SetEnvironmentVariable('Path', $env:KITBAR_NEW_USER_PATH, 'User')",
+        ])
+        .env("KITBAR_NEW_USER_PATH", new_path)
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .map_err(|e| crate::error::KitbarError::Io(e))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(crate::error::KitbarError::Io(std::io::Error::other(
+            format!("写入 Windows 用户 PATH 失败: {}", stderr.trim()),
+        )));
+    }
+    Ok(())
+}
+
+#[cfg(any(windows, test))]
+fn normalize_windows_path_entry(entry: &str) -> String {
+    entry
+        .trim()
+        .trim_matches('"')
+        .trim_end_matches(['\\', '/'])
+        .to_ascii_lowercase()
+}
+
+#[cfg(any(windows, test))]
+fn windows_path_contains(current_path: &str, target: &str) -> bool {
+    let norm_target = normalize_windows_path_entry(target);
+    if norm_target.is_empty() {
+        return false;
+    }
+    current_path
+        .split(';')
+        .any(|item| normalize_windows_path_entry(item) == norm_target)
+}
+
+#[cfg(any(windows, test))]
+fn append_windows_path_entry(current_path: &str, target: &str) -> Option<String> {
+    let trimmed_target = target.trim();
+    if trimmed_target.is_empty() || windows_path_contains(current_path, trimmed_target) {
+        return None;
+    }
+    let trimmed_current = current_path.trim();
+    if trimmed_current.is_empty() {
+        return Some(trimmed_target.to_string());
+    }
+    let sep = if trimmed_current.ends_with(';') {
+        ""
+    } else {
+        ";"
+    };
+    Some(format!("{trimmed_current}{sep}{trimmed_target}"))
 }
 
 fn is_dir_in_path(target: &std::path::Path) -> bool {
@@ -246,8 +346,48 @@ fn is_dir_in_path(target: &std::path::Path) -> bool {
         false
     }
 
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        if in_effective_path {
+            return true;
+        }
+        let target_str = target.to_string_lossy();
+        read_windows_user_path()
+            .map(|user_path| windows_path_contains(&user_path, &target_str))
+            .unwrap_or(false)
+    }
+
+    #[cfg(not(any(unix, windows)))]
     {
         in_effective_path
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn windows_path_helpers_deduplicate_case_and_trailing_slash() {
+        let existing = r"C:\Windows\System32;c:\users\dev\appdata\local\kitbar\bin\";
+        assert!(windows_path_contains(
+            existing,
+            r"C:\Users\Dev\AppData\Local\Kitbar\bin"
+        ));
+        assert_eq!(
+            append_windows_path_entry(existing, r"C:\Users\Dev\AppData\Local\Kitbar\bin"),
+            None
+        );
+        assert_eq!(
+            append_windows_path_entry(
+                r"C:\Windows\System32",
+                r"C:\Users\Dev\AppData\Local\Kitbar\bin"
+            ),
+            Some(r"C:\Windows\System32;C:\Users\Dev\AppData\Local\Kitbar\bin".to_string())
+        );
+        assert_eq!(
+            append_windows_path_entry("", r"C:\Users\Dev\AppData\Local\Kitbar\bin"),
+            Some(r"C:\Users\Dev\AppData\Local\Kitbar\bin".to_string())
+        );
     }
 }
