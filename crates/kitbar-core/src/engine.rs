@@ -287,11 +287,19 @@ impl KitbarEngine {
 
     pub async fn sync_catalog(&self) -> Result<DaemonSnapshot> {
         let url = self.inner.config.read().await.registry_url.clone();
-        let (catalog, offline, sync_err) = self
+        let (catalog, offline, sync_err) = match self
             .inner
             .registry
             .fetch_catalog(&url, &self.inner.paths)
-            .await?;
+            .await
+        {
+            Ok(res) => res,
+            Err(err) => {
+                *self.inner.sync_error.write().await = Some(err.to_string());
+                self.notify_snapshot();
+                return Err(err);
+            }
+        };
 
         {
             let mut st = self.inner.state.write().await;
@@ -667,10 +675,14 @@ impl KitbarEngine {
     pub async fn fix_doctor(&self, check_id: Option<String>) -> Result<DoctorReport> {
         let target = check_id.as_deref();
         if target.is_none() || target == Some("registry") {
-            let _ = self.sync_catalog().await;
+            if let Err(err) = self.sync_catalog().await {
+                warn!(error = %err, "环境体检修复: 同步 Registry 失败");
+            }
         }
         if target.is_none() || target == Some("path_shim") {
-            let _ = apply_path_shim_fix(&self.inner.paths);
+            if let Err(err) = apply_path_shim_fix(&self.inner.paths) {
+                warn!(error = %err, "环境体检修复: 注入 CLI PATH 失败");
+            }
         }
         if target.is_none() || target == Some("runtime_base") {
             if let Some(catalog) = self.inner.catalog.read().await.clone() {
@@ -681,7 +693,9 @@ impl KitbarEngine {
                 {
                     let lock = self.system_op_lock(&entry.id);
                     let _guard = lock.lock().await;
-                    let _ = self.prepare_and_maybe_start_locked(entry, &catalog).await;
+                    if let Err(err) = self.prepare_and_maybe_start_locked(entry, &catalog).await {
+                        warn!(system_id = %entry.id, error = %err, "环境体检修复: 准备研发底座失败");
+                    }
                 }
             }
         }
