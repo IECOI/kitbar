@@ -232,6 +232,7 @@ pub struct RpcResponse {
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(tag = "event", content = "payload", rename_all = "camelCase")]
+#[allow(clippy::large_enum_variant)]
 pub enum DaemonEvent {
     SnapshotUpdated(DaemonSnapshot),
     BootstrapProgress(BootstrapProgress),

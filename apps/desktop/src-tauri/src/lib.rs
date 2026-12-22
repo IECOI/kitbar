@@ -364,11 +364,9 @@ pub fn run() {
                         api.prevent_close();
                         let _ = win_for_events.hide();
                     }
-                    WindowEvent::Focused(false) => {
-                        if !st_for_events.is_pinned() {
-                            st_for_events.mark_blurred();
-                            let _ = win_for_events.hide();
-                        }
+                    WindowEvent::Focused(false) if !st_for_events.is_pinned() => {
+                        st_for_events.mark_blurred();
+                        let _ = win_for_events.hide();
                     }
                     _ => {}
                 });

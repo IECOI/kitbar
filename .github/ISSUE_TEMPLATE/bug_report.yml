@@ -1,0 +1,50 @@
+name: Bug 反馈
+description: 报告 Kitbar 客户端、kitbard 守护进程或 CLI 的异常行为
+title: "fix: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: 感谢反馈！请尽量提供版本、操作系统与诊断日志，便于快速定位。
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 操作系统与架构
+      options:
+        - macOS (Apple Silicon / arm64)
+        - macOS (Intel / x64)
+        - Windows (x64)
+        - Linux (x64)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Kitbar 版本
+      placeholder: 例如 v0.1.2
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 从系统托盘打开 Kitbar
+        2. 点击……
+        3. 出现报错……
+    validations:
+      required: true
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: 期望行为与实际结果
+      placeholder: 描述期望看到的结果与实际发生的问题
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 相关日志或环境体检摘要（可选）
+      description: 可粘贴 `~/.kitbar/logs/kitbard.log.*`（Windows 为 `%LOCALAPPDATA%\Kitbar\logs\`）或「环境体检」输出；提交前请移除敏感信息。
+      render: text

@@ -228,12 +228,11 @@ fn is_dir_in_path(target: &std::path::Path) -> bool {
             .map(|c| c == canon_target)
             .unwrap_or(false)
     });
-    if in_effective_path {
-        return true;
-    }
-
     #[cfg(unix)]
     {
+        if in_effective_path {
+            return true;
+        }
         if let Some(home) = dirs::home_dir() {
             let marker = target.to_string_lossy().to_string();
             for rc_name in [".zshrc", ".bashrc", ".zprofile"] {
@@ -244,7 +243,11 @@ fn is_dir_in_path(target: &std::path::Path) -> bool {
                 }
             }
         }
+        false
     }
 
-    false
+    #[cfg(not(unix))]
+    {
+        in_effective_path
+    }
 }

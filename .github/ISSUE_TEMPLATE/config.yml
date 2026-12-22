@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Kitbar 下载与文档站
+    url: https://iecoi.github.io/kitbar/
+    about: 查看平台安装包、架构说明与命令行用法
+  - name: GitHub Releases
+    url: https://github.com/IECOI/kitbar/releases
+    about: 查看历史版本与更新日志

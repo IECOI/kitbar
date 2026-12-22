@@ -201,7 +201,7 @@ pub fn current_platform_key() -> &'static str {
     }
 }
 
-pub fn select_artifact<'a>(manifest: &'a SystemManifest) -> Result<&'a ArtifactSpec> {
+pub fn select_artifact(manifest: &SystemManifest) -> Result<&ArtifactSpec> {
     let plat = current_platform_key();
     manifest
         .artifacts
@@ -322,7 +322,10 @@ fn extract_zip_safe(archive_path: &Path, dest_dir: &Path) -> Result<()> {
         let mut entry = archive
             .by_index(idx)
             .map_err(|e| KitbarError::ArchiveExtract(e.to_string()))?;
-        let raw_path = PathBuf::from(entry.name());
+        let entry_name = entry
+            .name()
+            .map_err(|e| KitbarError::ArchiveExtract(e.to_string()))?;
+        let raw_path = PathBuf::from(entry_name.as_ref());
         let rel = validate_relative_path(&raw_path)?;
         if rel.as_os_str().is_empty() {
             continue;

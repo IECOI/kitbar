@@ -1,0 +1,38 @@
+name: 需求建议
+description: 提出新功能、交互改进或分发能力建议
+title: "feat: "
+labels:
+  - enhancement
+body:
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 影响范围
+      multiple: true
+      options:
+        - daemon 常驻服务管理
+        - cli 工具链与 PATH shim
+        - runtime 研发底座
+        - Kitbar 桌面托盘客户端
+        - 分发 / CI / 自动更新
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: 场景与痛点
+      description: 目前遇到了什么问题或不便？
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议方案
+      description: 描述期望的功能形态、交互或清单字段设计。
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: 补充说明（可选）
+      description: 相关参考实现、截图或替代方案对比。

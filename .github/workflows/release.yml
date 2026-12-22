@@ -4,6 +4,13 @@ on:
   push:
     tags:
       - "v*"
+  workflow_call:
+    inputs:
+      draft:
+        description: "Keep release as draft"
+        type: boolean
+        required: false
+        default: false
   workflow_dispatch:
     inputs:
       draft:
@@ -13,18 +20,22 @@ on:
         default: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   verify:
     name: Verify Version
+    if: github.repository == 'IECOI/kitbar'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       version: ${{ steps.check.outputs.version }}
       is_prerelease: ${{ steps.check.outputs.is_prerelease }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -75,8 +86,12 @@ jobs:
   publish-tauri:
     name: Build & Publish (${{ matrix.target }})
     needs: verify
+    if: github.repository == 'IECOI/kitbar'
+    timeout-minutes: 45
     permissions:
       contents: write
+    env:
+      CARGO_INCREMENTAL: "0"
     strategy:
       fail-fast: false
       matrix:
@@ -94,6 +109,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -205,8 +222,9 @@ jobs:
   finalize-release:
     name: Publish Release
     needs: [verify, publish-tauri]
-    if: github.event_name != 'workflow_dispatch' || inputs.draft != true
+    if: github.repository == 'IECOI/kitbar' && (github.event_name == 'push' || inputs.draft != true)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
