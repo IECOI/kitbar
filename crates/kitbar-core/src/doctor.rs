@@ -214,70 +214,201 @@ pub fn apply_path_shim_fix(paths: &KitbarPaths) -> Result<bool> {
     #[cfg(windows)]
     {
         let bin_dir_str = bin_dir.to_string_lossy().to_string();
-        let current = read_windows_user_path()?;
+        let (current, value_type) = read_windows_user_path()?;
         let Some(updated) = append_windows_path_entry(&current, &bin_dir_str) else {
             return Ok(false);
         };
-        write_windows_user_path(&updated)?;
+        write_windows_user_path(&updated, value_type)?;
+        broadcast_windows_env_change();
         crate::env::refresh_system_path_cache();
         Ok(true)
     }
 }
 
 #[cfg(windows)]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+struct OwnedRegKey(windows_sys::Win32::System::Registry::HKEY);
 
 #[cfg(windows)]
-fn read_windows_user_path() -> Result<String> {
-    use std::os::windows::process::CommandExt;
-    use std::process::Command;
-
-    let output = Command::new("powershell.exe")
-        .args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-Command",
-            "[Environment]::GetEnvironmentVariable('Path', 'User')",
-        ])
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-        .map_err(crate::error::KitbarError::Io)?;
-
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(crate::error::KitbarError::Io(std::io::Error::other(
-            format!("读取 Windows 用户 PATH 失败: {}", stderr.trim()),
-        )));
+impl Drop for OwnedRegKey {
+    fn drop(&mut self) {
+        if !self.0.is_null() {
+            // SAFETY: `self.0` was opened via `RegOpenKeyExW` and has not been closed yet.
+            unsafe {
+                windows_sys::Win32::System::Registry::RegCloseKey(self.0);
+            }
+        }
     }
-    Ok(String::from_utf8_lossy(&output.stdout)
-        .trim_end_matches(['\r', '\n'])
-        .to_string())
 }
 
 #[cfg(windows)]
-fn write_windows_user_path(new_path: &str) -> Result<()> {
-    use std::os::windows::process::CommandExt;
-    use std::process::Command;
+fn to_wide_null(s: &str) -> Vec<u16> {
+    use std::os::windows::ffi::OsStrExt;
+    std::ffi::OsStr::new(s)
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect()
+}
 
-    let output = Command::new("powershell.exe")
-        .args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-Command",
-            "[Environment]::SetEnvironmentVariable('Path', $env:KITBAR_NEW_USER_PATH, 'User')",
-        ])
-        .env("KITBAR_NEW_USER_PATH", new_path)
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-        .map_err(crate::error::KitbarError::Io)?;
+/// Reads raw (unexpanded) `HKCU\Environment\Path` and its registry value type (`REG_EXPAND_SZ` or `REG_SZ`).
+#[cfg(windows)]
+fn read_windows_user_path() -> Result<(String, windows_sys::Win32::System::Registry::REG_VALUE_TYPE)>
+{
+    use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_MORE_DATA, ERROR_SUCCESS};
+    use windows_sys::Win32::System::Registry::{
+        RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, REG_EXPAND_SZ,
+        REG_SZ, REG_VALUE_TYPE,
+    };
 
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(crate::error::KitbarError::Io(std::io::Error::other(
-            format!("写入 Windows 用户 PATH 失败: {}", stderr.trim()),
-        )));
+    let subkey = to_wide_null("Environment");
+    let value_name = to_wide_null("Path");
+    let mut raw_key: HKEY = std::ptr::null_mut();
+
+    // SAFETY: `subkey` is null-terminated UTF-16 and `raw_key` is a valid out-pointer.
+    let open_status = unsafe {
+        RegOpenKeyExW(
+            HKEY_CURRENT_USER,
+            subkey.as_ptr(),
+            0,
+            KEY_QUERY_VALUE,
+            &mut raw_key,
+        )
+    };
+    if open_status == ERROR_FILE_NOT_FOUND {
+        return Ok((String::new(), REG_EXPAND_SZ));
+    }
+    if open_status != ERROR_SUCCESS {
+        return Err(crate::error::KitbarError::Io(
+            std::io::Error::from_raw_os_error(open_status as i32),
+        ));
+    }
+    let key = OwnedRegKey(raw_key);
+
+    let mut value_type: REG_VALUE_TYPE = 0;
+    let mut data_len: u32 = 0;
+    // SAFETY: Querying required buffer size with null `lpdata` is documented by Win32.
+    let size_status = unsafe {
+        RegQueryValueExW(
+            key.0,
+            value_name.as_ptr(),
+            std::ptr::null(),
+            &mut value_type,
+            std::ptr::null_mut(),
+            &mut data_len,
+        )
+    };
+    if size_status == ERROR_FILE_NOT_FOUND {
+        return Ok((String::new(), REG_EXPAND_SZ));
+    }
+    if size_status != ERROR_SUCCESS && size_status != ERROR_MORE_DATA {
+        return Err(crate::error::KitbarError::Io(
+            std::io::Error::from_raw_os_error(size_status as i32),
+        ));
+    }
+
+    let unit_count = (data_len as usize).div_ceil(2);
+    let mut buf = vec![0u16; unit_count.max(1)];
+    let mut actual_bytes = (buf.len() * 2) as u32;
+    // SAFETY: `buf` is allocated with `actual_bytes` capacity and `value_name` is null-terminated.
+    let read_status = unsafe {
+        RegQueryValueExW(
+            key.0,
+            value_name.as_ptr(),
+            std::ptr::null(),
+            &mut value_type,
+            buf.as_mut_ptr() as *mut u8,
+            &mut actual_bytes,
+        )
+    };
+    if read_status != ERROR_SUCCESS {
+        return Err(crate::error::KitbarError::Io(
+            std::io::Error::from_raw_os_error(read_status as i32),
+        ));
+    }
+
+    let returned_units = (actual_bytes as usize) / 2;
+    let slice = &buf[..returned_units.min(buf.len())];
+    let end = slice.iter().position(|&c| c == 0).unwrap_or(slice.len());
+    let decoded = String::from_utf16_lossy(&slice[..end]);
+    let normalized_type = if value_type == REG_SZ {
+        REG_SZ
+    } else {
+        REG_EXPAND_SZ
+    };
+    Ok((decoded, normalized_type))
+}
+
+#[cfg(windows)]
+fn write_windows_user_path(
+    new_path: &str,
+    value_type: windows_sys::Win32::System::Registry::REG_VALUE_TYPE,
+) -> Result<()> {
+    use windows_sys::Win32::Foundation::ERROR_SUCCESS;
+    use windows_sys::Win32::System::Registry::{
+        RegOpenKeyExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER, KEY_SET_VALUE,
+    };
+
+    let subkey = to_wide_null("Environment");
+    let value_name = to_wide_null("Path");
+    let wide_val = to_wide_null(new_path);
+    let mut raw_key: HKEY = std::ptr::null_mut();
+
+    // SAFETY: `subkey` is null-terminated UTF-16 and `raw_key` is a valid out-pointer.
+    let open_status = unsafe {
+        RegOpenKeyExW(
+            HKEY_CURRENT_USER,
+            subkey.as_ptr(),
+            0,
+            KEY_SET_VALUE,
+            &mut raw_key,
+        )
+    };
+    if open_status != ERROR_SUCCESS {
+        return Err(crate::error::KitbarError::Io(
+            std::io::Error::from_raw_os_error(open_status as i32),
+        ));
+    }
+    let key = OwnedRegKey(raw_key);
+
+    let byte_len = (wide_val.len() * 2) as u32;
+    // SAFETY: `wide_val` is null-terminated UTF-16 with length `byte_len` bytes.
+    let set_status = unsafe {
+        RegSetValueExW(
+            key.0,
+            value_name.as_ptr(),
+            0,
+            value_type,
+            wide_val.as_ptr() as *const u8,
+            byte_len,
+        )
+    };
+    if set_status != ERROR_SUCCESS {
+        return Err(crate::error::KitbarError::Io(
+            std::io::Error::from_raw_os_error(set_status as i32),
+        ));
     }
     Ok(())
+}
+
+#[cfg(windows)]
+fn broadcast_windows_env_change() {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SendMessageTimeoutW, HWND_BROADCAST, SMTO_ABORTIFHUNG, WM_SETTINGCHANGE,
+    };
+
+    let env_name = to_wide_null("Environment");
+    let mut result: usize = 0;
+    // SAFETY: `env_name` is null-terminated UTF-16 and `SMTO_ABORTIFHUNG` prevents hanging if a window is unresponsive.
+    unsafe {
+        SendMessageTimeoutW(
+            HWND_BROADCAST,
+            WM_SETTINGCHANGE,
+            0,
+            env_name.as_ptr() as isize,
+            SMTO_ABORTIFHUNG,
+            2000,
+            &mut result,
+        );
+    }
 }
 
 #[cfg(any(windows, test))]
@@ -353,7 +484,7 @@ fn is_dir_in_path(target: &std::path::Path) -> bool {
         }
         let target_str = target.to_string_lossy();
         read_windows_user_path()
-            .map(|user_path| windows_path_contains(&user_path, &target_str))
+            .map(|(user_path, _)| windows_path_contains(&user_path, &target_str))
             .unwrap_or(false)
     }
 
@@ -389,5 +520,18 @@ mod tests {
             append_windows_path_entry("", r"C:\Users\Dev\AppData\Local\Kitbar\bin"),
             Some(r"C:\Users\Dev\AppData\Local\Kitbar\bin".to_string())
         );
+    }
+
+    #[test]
+    fn windows_path_helpers_preserve_expand_vars_and_non_ascii_paths() {
+        let existing = r"%USERPROFILE%\bin;C:\Users\张三\工具;";
+        let target = r"C:\Users\张三\AppData\Local\Kitbar\bin";
+        let updated = append_windows_path_entry(existing, target).expect("should append");
+        assert_eq!(
+            updated,
+            r"%USERPROFILE%\bin;C:\Users\张三\工具;C:\Users\张三\AppData\Local\Kitbar\bin"
+        );
+        assert!(windows_path_contains(&updated, target));
+        assert!(windows_path_contains(&updated, r"%USERPROFILE%\bin"));
     }
 }
