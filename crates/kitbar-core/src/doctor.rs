@@ -241,7 +241,7 @@ fn read_windows_user_path() -> Result<String> {
         ])
         .creation_flags(CREATE_NO_WINDOW)
         .output()
-        .map_err(|e| crate::error::KitbarError::Io(e))?;
+        .map_err(crate::error::KitbarError::Io)?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -269,7 +269,7 @@ fn write_windows_user_path(new_path: &str) -> Result<()> {
         .env("KITBAR_NEW_USER_PATH", new_path)
         .creation_flags(CREATE_NO_WINDOW)
         .output()
-        .map_err(|e| crate::error::KitbarError::Io(e))?;
+        .map_err(crate::error::KitbarError::Io)?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
