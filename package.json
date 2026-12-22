@@ -1,7 +1,7 @@
 {
   "name": "kitbar-workspace",
   "private": true,
-  "version": "0.1.2",
+  "version": "0.2.0",
   "scripts": {
     "mock:registry": "node examples/mock-registry/serve.mjs",
     "dev:desktop": "pnpm --filter @kitbar/desktop tauri dev",
