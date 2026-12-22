@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   ArrowLeft,
+  Bug,
   Check,
   CheckCircle2,
   ClipboardCopy,
@@ -13,6 +14,7 @@ import { kitbarApi, type DoctorReport, type DoctorStatus } from "../lib/api";
 
 interface DoctorViewProps {
   onBack: () => void;
+  onReportBug?: () => void;
 }
 
 function StatusIcon({ status }: { status: DoctorStatus }) {
@@ -25,7 +27,7 @@ function StatusIcon({ status }: { status: DoctorStatus }) {
   return <XCircle className="h-4 w-4 shrink-0 text-[#C5221F]" />;
 }
 
-export function DoctorView({ onBack }: DoctorViewProps) {
+export function DoctorView({ onBack, onReportBug }: DoctorViewProps) {
   const [report, setReport] = useState<DoctorReport | null>(null);
   const [busy, setBusy] = useState(false);
   const [copiedDiag, setCopiedDiag] = useState(false);
@@ -133,16 +135,16 @@ export function DoctorView({ onBack }: DoctorViewProps) {
         </div>
       </div>
 
-      <div className="kb-bar border-t border-black/[0.08] px-3 py-2.5">
+      <div className="kb-bar flex items-center gap-2 border-t border-black/[0.08] px-3 py-2.5">
         <button
           type="button"
           onClick={handleCopyDiag}
-          className="kb-focus inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[10px] border border-black/[0.1] bg-white px-3 text-[12px] font-medium text-[#1D1D1F] shadow-sm hover:bg-black/[0.03] active:scale-[0.98]"
+          className="kb-focus inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[10px] border border-black/[0.1] bg-white px-3 text-[12px] font-medium text-[#1D1D1F] shadow-sm hover:bg-black/[0.03] active:scale-[0.98]"
         >
           {copiedDiag ? (
             <>
               <Check className="h-3.5 w-3.5 text-[#1E8E3E]" />
-              已复制诊断摘要（可粘贴发给研发排查）
+              已复制摘要
             </>
           ) : (
             <>
@@ -151,6 +153,16 @@ export function DoctorView({ onBack }: DoctorViewProps) {
             </>
           )}
         </button>
+        {onReportBug ? (
+          <button
+            type="button"
+            onClick={onReportBug}
+            className="kb-focus inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[10px] bg-[#0071EC] px-3 text-[12px] font-medium text-white shadow-sm hover:bg-[#0062CC] active:scale-[0.98]"
+          >
+            <Bug className="h-3.5 w-3.5" />
+            反馈 Bug
+          </button>
+        ) : null}
       </div>
     </div>
   );

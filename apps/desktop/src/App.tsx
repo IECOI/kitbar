@@ -1,6 +1,7 @@
-import { Activity, FolderOpen, Power } from "lucide-react";
+import { Activity, Bug, FolderOpen, Power } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { BootstrapBanner } from "./components/BootstrapBanner";
+import { BugReportView } from "./components/BugReportView";
 import { DoctorView } from "./components/DoctorView";
 import { HeaderBar } from "./components/HeaderBar";
 import { SettingsView } from "./components/SettingsView";
@@ -19,7 +20,13 @@ type ViewState =
   | { kind: "main" }
   | { kind: "detail"; systemId: string; initialTab?: "overview" | "releases" }
   | { kind: "doctor" }
-  | { kind: "settings" };
+  | { kind: "settings" }
+  | {
+      kind: "bugReport";
+      systemId?: string | null;
+      errorHint?: string | null;
+      returnTo?: Exclude<ViewState, { kind: "bugReport" }>;
+    };
 
 const EMPTY_SNAPSHOT: DaemonSnapshot = {
   protocolVersion: 2,
@@ -110,6 +117,15 @@ export function App() {
       onOpenSettings: () => {
         if (!cancelled) {
           setView({ kind: "settings" });
+        }
+      },
+      onOpenBugReport: () => {
+        if (!cancelled) {
+          setView((prev) =>
+            prev.kind === "bugReport"
+              ? prev
+              : { kind: "bugReport", returnTo: { kind: "main" } },
+          );
         }
       },
     }).then((fn) => {
@@ -242,6 +258,14 @@ export function App() {
             runSystemOp(target.id, () => kitbarApi.switchVersion(target.id, ver))
           }
           onAction={handleAction}
+          onReportBug={(errorHint) =>
+            setView({
+              kind: "bugReport",
+              systemId: target.id,
+              errorHint: errorHint ?? null,
+              returnTo: { kind: "detail", systemId: target.id, initialTab: view.initialTab },
+            })
+          }
         />
       </div>
     );
@@ -250,7 +274,12 @@ export function App() {
   if (view.kind === "doctor") {
     return (
       <div className="kb-shell">
-        <DoctorView onBack={() => setView({ kind: "main" })} />
+        <DoctorView
+          onBack={() => setView({ kind: "main" })}
+          onReportBug={() =>
+            setView({ kind: "bugReport", returnTo: { kind: "doctor" } })
+          }
+        />
       </div>
     );
   }
@@ -268,6 +297,22 @@ export function App() {
           onResetBranch={(systemId) =>
             runSystemOp(systemId, () => kitbarApi.switchBranch(systemId, null, true))
           }
+          onReportBug={() =>
+            setView({ kind: "bugReport", returnTo: { kind: "settings" } })
+          }
+        />
+      </div>
+    );
+  }
+
+  if (view.kind === "bugReport") {
+    return (
+      <div className="kb-shell">
+        <BugReportView
+          systems={snapshot.systems}
+          initialSystemId={view.systemId ?? null}
+          initialErrorHint={view.errorHint ?? null}
+          onBack={() => setView(view.returnTo ?? { kind: "main" })}
         />
       </div>
     );
@@ -302,13 +347,29 @@ export function App() {
         {errorMsg ? (
           <div className="flex items-start justify-between gap-2 rounded-[10px] border border-red-200 bg-red-50/90 px-3 py-2 text-[11.5px] text-red-700">
             <span className="break-all">{errorMsg}</span>
-            <button
-              type="button"
-              onClick={() => setErrorMsg(null)}
-              className="kb-focus shrink-0 rounded px-1.5 py-0.5 font-semibold text-red-700 hover:bg-red-100"
-            >
-              关闭
-            </button>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() =>
+                  setView({
+                    kind: "bugReport",
+                    errorHint: errorMsg,
+                    returnTo: { kind: "main" },
+                  })
+                }
+                className="kb-focus inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-semibold text-red-700 hover:bg-red-100"
+              >
+                <Bug className="h-3 w-3" />
+                上报
+              </button>
+              <button
+                type="button"
+                onClick={() => setErrorMsg(null)}
+                className="kb-focus rounded px-1.5 py-0.5 font-semibold text-red-700 hover:bg-red-100"
+              >
+                关闭
+              </button>
+            </div>
           </div>
         ) : null}
 

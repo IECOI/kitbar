@@ -49,6 +49,37 @@ export interface AppUpdateState {
   checkedAt: string | null;
 }
 
+export interface BugReportRequest {
+  title: string;
+  steps: string;
+  expectedActual: string;
+  includeDiagnostics: boolean;
+  includeDaemonLogs: boolean;
+  systemId: string | null;
+  errorHint: string | null;
+}
+
+export interface BugReportContext {
+  platform: string;
+  platformMatchesTemplate: boolean;
+  os: string;
+  arch: string;
+  appVersion: string;
+  daemonVersion: string | null;
+  repoUrl: string;
+  hasDaemonLogs: boolean;
+}
+
+export interface BugReportBundle {
+  issueUrl: string;
+  fullMarkdown: string;
+  logsSection: string;
+  truncatedForUrl: boolean;
+  redactedCount: number;
+  platform: string;
+  appVersion: string;
+}
+
 export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
@@ -81,6 +112,11 @@ export const kitbarApi = {
   updateSettings: (params: UpdateSettingsParams) =>
     invoke<DaemonSnapshot>("update_settings", { params }),
   getDiagnostics: () => invoke<string>("get_diagnostics"),
+  getBugReportContext: () => invoke<BugReportContext>("get_bug_report_context"),
+  prepareBugReport: (request: BugReportRequest) =>
+    invoke<BugReportBundle>("prepare_bug_report", { request }),
+  openBugReport: (request: BugReportRequest) =>
+    invoke<BugReportBundle>("open_bug_report", { request }),
   getAppUpdateState: () => invoke<AppUpdateState>("get_app_update_state"),
   checkAppUpdate: () => invoke<AppUpdateState>("check_app_update"),
   installAppUpdate: () => invoke<void>("install_app_update"),
@@ -100,6 +136,7 @@ export async function subscribeDaemonEvents(handlers: {
   onLogLine: (payload: { systemId: string; line: string }) => void;
   onAppUpdate?: (state: AppUpdateState) => void;
   onOpenSettings?: () => void;
+  onOpenBugReport?: () => void;
 }): Promise<UnlistenFn> {
   if (!isTauriRuntime()) {
     return () => {};
@@ -122,6 +159,10 @@ export async function subscribeDaemonEvents(handlers: {
   if (handlers.onOpenSettings) {
     const cb = handlers.onOpenSettings;
     promises.push(listen<void>("kitbar://open-settings", () => cb()));
+  }
+  if (handlers.onOpenBugReport) {
+    const cb = handlers.onOpenBugReport;
+    promises.push(listen<void>("kitbar://open-bug-report", () => cb()));
   }
   const unlisteners = await Promise.all(promises);
   return () => {
